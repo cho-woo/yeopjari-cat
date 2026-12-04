@@ -16,6 +16,7 @@ final class MotionClock {
         for (int value : duration) if (value <= 0) throw new IllegalArgumentException("Invalid exposure");
     }
     int step(){return index;}
+    double exposureLeft(){return duration[index]-within;}
     void beginLoop(){if(loopStart<loopEnd){index=loopStart;within=0;finished=false;}}
     void exitLoop(){if(loopEnd<frame.length){index=loopEnd;within=0;}else finished=true;}
     void gait(double ms){
@@ -24,6 +25,18 @@ final class MotionClock {
             if(within>=duration[index]){within=0;if(++index==loopEnd)index=loopStart;}}
     }
     int frame() { return frame[Math.min(index, frame.length-1)]; }
+    int frameAfter(double ms,boolean gait){
+        int next=index;
+        double available=duration[index]-within;
+        while(ms>=available){
+            ms-=available;
+            if(gait && next+1==loopEnd)next=loopStart;
+            else if(next+1<frame.length)next++;
+            else break;
+            available=duration[next];
+        }
+        return frame[next];
+    }
     boolean finished() { return finished; }
     double loopElapsed() { return loopElapsed; }
     void advance(double milliseconds) {

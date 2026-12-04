@@ -32,6 +32,8 @@ public final class MainActivity extends Activity {
     Switch overlay;
     BackdropPicker backdropPicker;
     Button power,homePlay;
+    private static final int REGISTER_CAT=407;
+    RadioGroup primaryCoats, companionCoats;
     UpdatePanel updatePanel;
     WallpaperReturn wallpaperReturn;
     TextView appetiteLabel;
@@ -92,10 +94,14 @@ public final class MainActivity extends Activity {
         overlay.setOnCheckedChangeListener((b,enabled)->{if(updatingSwitch)return;if(enabled)enableOverlay();else{permissionPending=false;settings.put("overlay",false);reconcileLayer();}});
         updatePanel=new UpdatePanel(this,content,saved);
         LinearLayout cats=card(content,"함께 지낼 고양이");
-        cats.addView(coatChoices(1000,settings.coat(),coat->{settings.prefs.edit().putInt("coat",coat).apply();preview.reload();}));
+        primaryCoats=coatChoices(1000,settings.coat(),coat->{settings.put("coat",coat);preview.reload();});
+        cats.addView(primaryCoats);
+        Button photoCat=button("내 고양이 사진 등록",false);add(cats,photoCat,4);
+        photoCat.setOnClickListener(v->startActivityForResult(new Intent(this,PhotoCatActivity.class),REGISTER_CAT));
         Switch companion=new Switch(this);companion.setText("두 마리 함께 지내기");companion.setTextColor(INK);companion.setTextSize(14);companion.setMinHeight(dp(52));companion.setChecked(settings.prefs.getBoolean("companion",false));cats.addView(companion);
         TextView second=text("두 번째 고양이",12,MUTED);add(cats,second,6);
-        cats.addView(coatChoices(2000,settings.companionCoat(),coat->{settings.prefs.edit().putInt("companion_coat",coat).apply();preview.reload();}));
+        companionCoats=coatChoices(2000,settings.companionCoat(),coat->{settings.put("companion_coat",coat);preview.reload();});
+        cats.addView(companionCoats);
         LinearLayout play=card(content,"지금 같이 놀기");
         appetiteLabel=text("",14,MUTED);add(play,appetiteLabel,7);refreshAppetite();
         LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);play.addView(row);
@@ -121,10 +127,11 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
     }
     interface CoatChanged{void accept(int coat);}
-    View coatChoices(int idBase,int selected,CoatChanged changed){
+    RadioGroup coatChoices(int idBase,int selected,CoatChanged changed){
         RadioGroup group=new RadioGroup(this);group.setOrientation(RadioGroup.VERTICAL);
-        int[] coats={0,8,10};String[] names={"크림치즈냥","턱시도냥","눈꽃냥"};
+        int[] coats={0,8,10,PhotoCoat.ID};String[] names={"크림치즈냥","턱시도냥","눈꽃냥","내 고양이"};
         for(int i=0;i<coats.length;i++){RadioButton radio=new RadioButton(this);radio.setId(idBase+coats[i]);radio.setText(names[i]);radio.setTextColor(INK);radio.setTextSize(14);radio.setMinHeight(dp(46));group.addView(radio);radio.setChecked(coats[i]==selected);}
+        group.findViewById(idBase+PhotoCoat.ID).setVisibility(settings.prefs.contains(PhotoCoat.PREF)?View.VISIBLE:View.GONE);
         group.setOnCheckedChangeListener((g,id)->changed.accept(id-idBase));return group;
     }
     void enableOverlay(){
@@ -161,7 +168,22 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b){b.putBoolean("pending_cross_app",permissionPending);if(updatePanel!=null)updatePanel.save(b);if(wallpaperReturn!=null)wallpaperReturn.save(b);super.onSaveInstanceState(b);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==200)startMode();}
     @Override protected void onDestroy(){if(wallpaperReturn!=null)wallpaperReturn.close();if(updatePanel!=null)updatePanel.close();settings.prefs.unregisterOnSharedPreferenceChangeListener(preferences);super.onDestroy();}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(wallpaperReturn!=null)wallpaperReturn.result(request,result,data);}
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==REGISTER_CAT){
+            if(result==RESULT_OK && data!=null){
+                String appearance=data.getStringExtra(PhotoCoat.PREF);
+                if(PhotoCoat.decode(appearance)==null)return;
+                settings.prefs.edit().putString(PhotoCoat.PREF,appearance).putInt("coat",PhotoCoat.ID).apply();
+                primaryCoats.findViewById(1000+PhotoCoat.ID).setVisibility(View.VISIBLE);
+                companionCoats.findViewById(2000+PhotoCoat.ID).setVisibility(View.VISIBLE);
+                if(primaryCoats.getCheckedRadioButtonId()==1000+PhotoCoat.ID)preview.reload();
+                else primaryCoats.check(1000+PhotoCoat.ID);
+            }
+            return;
+        }
+        if(wallpaperReturn!=null)wallpaperReturn.result(request,result,data);
+    }
 
     LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     LinearLayout card(LinearLayout parent,String title){LinearLayout c=column();c.setPadding(dp(18),dp(18),dp(18),dp(18));c.setBackground(round(Color.WHITE,22));add(parent,c,18);TextView t=text(title,17,INK);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);c.addView(t);return c;}

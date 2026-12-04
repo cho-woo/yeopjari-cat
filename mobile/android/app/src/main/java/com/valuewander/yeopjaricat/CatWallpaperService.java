@@ -36,9 +36,9 @@ public final class CatWallpaperService extends WallpaperService {
         float cameraX,cameraY;
         final PetSettings settings=new PetSettings(CatWallpaperService.this);
         final PetFrameLoop clock=new PetFrameLoop(elapsed->{
-            if(closed||!visible||!surfaceReady)return false;
+            if(closed||!visible||!surfaceReady)return 0;
             render(elapsed);
-            return settings.enabled() && scene.animating();
+            return scene.nextDrawMs();
         });
         int offsetX,offsetY;
         String lastError="none";
@@ -79,7 +79,7 @@ public final class CatWallpaperService extends WallpaperService {
             try {
                 try{canvas=getSurfaceHolder().lockHardwareCanvas();}catch(UnsupportedOperationException e){canvas=getSurfaceHolder().lockCanvas();}
                 if(canvas!=null){
-                    canvas.drawColor(0xffece3f9);canvas.save();canvas.scale(density,density);
+                    canvas.save();canvas.scale(density,density);
                     // Android scrolls a virtual wallpaper surface, often several screens wide.
                     // Cancel that camera translation; pet state stays in the visible viewport.
                     // Offset callbacks can describe the launcher's desired virtual size,

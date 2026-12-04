@@ -1,14 +1,19 @@
 plugins { id 'com.android.application' }
+dependencies {
+    implementation 'androidx.exifinterface:exifinterface:1.4.2'
+    implementation 'com.google.ai.edge.litert:litert:1.4.2'
+}
 android {
     namespace 'com.valuewander.yeopjaricat'
     compileSdk 36
+    androidResources { noCompress += ['uvz','tflite'] }
     defaultConfig {
         applicationId 'com.valuewander.yeopjaricat'
         resValue 'string', 'shortcut_package', 'com.valuewander.yeopjaricat'
         minSdk 26
         targetSdk 36
-        versionCode = (project.findProperty('previewVersionCode') ?: '17').toString().toInteger()
-        versionName = (project.findProperty('previewVersionName') ?: '0.6.6-preview').toString()
+        versionCode = (project.findProperty('previewVersionCode') ?: '20').toString().toInteger()
+        versionName = (project.findProperty('previewVersionName') ?: '0.8.0-preview').toString()
         testInstrumentationRunner 'com.valuewander.yeopjaricat.MotionSmoke'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -23,7 +28,9 @@ android {
     }
     sourceSets {
         debug.java.srcDir 'src/direct/java'
+        debug.manifest.srcFile 'src/direct/AndroidManifest.xml'
         release.java.srcDir 'src/direct/java'
+        release.manifest.srcFile 'src/direct/AndroidManifest.xml'
     }
     lint { abortOnError true; checkReleaseBuilds true }
 }
@@ -31,7 +38,7 @@ android {
 androidComponents {
     onVariants(selector().withBuildType('play')) { variant ->
         variant.outputs.each { output ->
-            output.versionName.set(providers.gradleProperty('playVersionName').orElse('0.6.6'))
+            output.versionName.set(providers.gradleProperty('playVersionName').orElse('0.8.0'))
         }
     }
 }

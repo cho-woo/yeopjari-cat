@@ -137,11 +137,11 @@ public final class CatOverlayService extends Service implements SharedPreference
         for(PetWindow v:windows){v.touch.cancel();if(v.attached){manager.removeView(v);v.attached=false;}}
     }
     void redraw(){for(ObjectWindow v:objects)if(v.attached)v.update();for(PetWindow v:windows)if(v.attached)v.update();}
-    boolean drawFrame(double elapsed){
-        if(!displaying||scene==null)return false;
+    double drawFrame(double elapsed){
+        if(!displaying||scene==null)return 0;
         scene.tick(elapsed);
-        try{redraw();}catch(SecurityException e){frames.stop();stopSelf();return false;}
-        renderedFrames++;return scene.animating();
+        try{redraw();}catch(SecurityException e){frames.stop();stopSelf();return 0;}
+        renderedFrames++;return scene.nextDrawMs();
     }
     final class ObjectWindow extends View {
         final int index;

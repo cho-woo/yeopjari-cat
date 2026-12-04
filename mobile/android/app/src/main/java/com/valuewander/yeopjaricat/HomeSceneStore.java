@@ -9,13 +9,16 @@ final class HomeSceneStore {
     static void unlisten(Runnable listener){listeners.remove(listener);}
     private static PetScene home;
     private static String configuration="";
+    private static String photoAppearance="";
     private static int floorPercent=Integer.MIN_VALUE;
     static boolean visible,inPlay;
     static float zoom;
     static PetScene get(Context context){
         PetSettings s=new PetSettings(context);
         String current=s.coat()+":"+s.companion()+":"+s.companionCoat()+":"+s.size()+":"+s.prefs.getInt("home_floor_percent",58);
-        if(home==null||!configuration.equals(current)){
+        String appearance=s.prefs.getString(PhotoCoat.PREF,"");
+        if(home==null||!configuration.equals(current)||!appearance.equals(photoAppearance)){
+            photoAppearance=appearance;
             if(home!=null){home.savePositions();home.close();}configuration=current;
             int requestedFloor=s.prefs.getInt("home_floor_percent",58);
             // An explicit height-slider command overrides previously dragged heights.

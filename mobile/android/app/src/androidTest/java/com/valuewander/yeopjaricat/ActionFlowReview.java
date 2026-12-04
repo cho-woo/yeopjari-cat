@@ -16,6 +16,56 @@ final class ActionFlowReview {
     private final ActionParityReview fixture;
     ActionFlowReview(MotionSmoke test){this.test=test;fixture=new ActionParityReview(test);}
 
+    void gaitJoin()throws Exception{
+        int cases=0,treatCases=0;
+        for(int coat:new int[]{0,8,10,11}){
+            fixture.configure(coat,coat);
+            PetScene s=fixture.scene;
+            java.util.concurrent.CountDownLatch loaded=new java.util.concurrent.CountDownLatch(1);
+            MotionLibrary.Clip[] clip=new MotionLibrary.Clip[1];
+            test.runOnMainSync(()->s.library.request(coat,"walk",c->{clip[0]=c;loaded.countDown();}));
+            test.check(loaded.await(90,java.util.concurrent.TimeUnit.SECONDS)&&clip[0]!=null,"Missing walk "+coat);
+            android.graphics.Bitmap before=fixture.view;
+            android.graphics.Bitmap after=android.graphics.Bitmap.createBitmap(before.getWidth(),before.getHeight(),before.getConfig());
+            test.runOnMainSync(()->{
+                for(PetScene.Actor a:s.actors)for(int offset:new int[]{220,740,1610,2340}){
+                    a.cancelStory();a.sideReady=true;a.owner="home-call";a.x=s.width*.5f;
+                    a.upcoming.put("walk",clip[0]);a.route("walk",a.x+30,a.ground(),false);a.nextStep();
+                    a.clock.gait(offset);a.fade=1;a.previousPose=null;
+                    a.step.x=a.x;a.step.y=a.ground();
+                    before.eraseColor(0xffece3f9);a.draw(new Canvas(before));
+                    float x=a.x,y=a.footY();
+                    a.walk(16);
+                    after.eraseColor(0xffece3f9);a.draw(new Canvas(after));
+                    test.check(a.gaitExit && before.sameAs(after) && a.x==x && a.footY()==y,
+                            "Discontinuous walk recovery coat="+coat+" slot="+a.slot+" phase="+offset);
+                    for(int i=0;i<12;i++)a.tick(16);
+                    test.check(a.fade==1 && a.previousPose==null && a.clock.step()>=a.clip.loopEnd,"Unfinished join");
+                }
+            });
+            cases+=8;
+            java.util.concurrent.CountDownLatch treatLoaded=new java.util.concurrent.CountDownLatch(1);
+            test.runOnMainSync(()->s.library.request(coat,"treat",c->{clip[0]=c;treatLoaded.countDown();}));
+            test.check(treatLoaded.await(90,java.util.concurrent.TimeUnit.SECONDS)&&clip[0]!=null,"Missing treat "+coat);
+            test.runOnMainSync(()->{
+                for(PetScene.Actor a:s.actors){
+                    a.cancelStory();a.owner="treat";a.action="treat";a.step=new PetScene.Step("treat");
+                    a.clip=clip[0];a.clock=a.clip.clock();a.fade=1;
+                    a.clock.advance(a.clock.duration[0]-1);
+                    before.eraseColor(0xffece3f9);a.draw(new Canvas(before));
+                    a.tick(1);
+                    after.eraseColor(0xffece3f9);a.draw(new Canvas(after));
+                    test.check(a.clock.step()==1 && before.sameAs(after),"Treat pose popped "+coat);
+                    for(int i=0;i<7;i++)a.tick(16);
+                    after.eraseColor(0xffece3f9);a.draw(new Canvas(after));
+                    test.check(a.fade==1 && !before.sameAs(after),"Treat pose did not advance "+coat);
+                }
+            });
+            treatCases+=2;
+        }
+        Bundle done=new Bundle();done.putString("stream","GAIT_JOIN_OK "+cases+" TREAT_JOIN_OK "+treatCases);test.finish(MotionSmoke.RESULT_OK,done);
+    }
+
     private static final class Track {
         String story="";
         int started,shortest=Integer.MAX_VALUE,count,shortStories,emptySit;

@@ -12,6 +12,7 @@ from android_touch_reactions import touch_entries
 from android_snow_edges import clean_edges
 from android_snow_fur import SHARED_FUR_ACTIONS, retouch
 from android_coat_material import correct_material
+from export_photo_coat_maps import export as export_photo_coats
 from register_snow_treat import ANDROID_ANCHOR, android_frame
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -265,6 +266,7 @@ def main():
         entries.append(entry)
     entries.extend(touch_entries(ROOT,OUT,pack,sequence))
     write_index(entries)
+    export_photo_coats(OUT)
     used={p['file'] for c in entries for p in c['pages']}
     used.update(f'c{coat}-neutral.webp' for coat in (0,8,10))
     for path in OUT.glob('*.webp'):

@@ -9,16 +9,37 @@ from PIL import Image
 
 # These actions carry the registered fur correction in the shared atlas,
 # before the head material is applied. Android should only clean the outline.
-SHARED_FUR_ACTIONS = {"groom", "knead", "toy", "fish", "eat", "stumble", "tail-chase"}
+SHARED_FUR_ACTIONS = {"groom", "knead", "toy", "fish", "eat", "punch", "stumble", "tail-chase", "fly", "sleep", "climb"}
 
 # (first frame, last frame, polygon). Boundaries are placed in clear fur or
 # outside the silhouette. The separate windows follow changes of prop/pose.
 FUR_REGIONS = {
     'groom': [(0, 157, [(0,65),(21,68),(31,77),(30,100),(0,100)])],
+    # A stripe at the tail root becomes visible just before the eyes reopen.
+    'sleep': [(155, 163, [(0,50),(27,50),(30,62),(28,74),(21,93),(0,93)])],
+    # The raised tail and the tail at touchdown expose different fur regions.
+    'climb': [(13, 17, [(0,22),(20,22),(30,30),(30,66),(24,78),(0,78)]),
+              (119, 122, [(0,32),(25,32),(34,42),(37,53),(35,65),(0,70)])],
     'toy': [(0, 157, [(0,59),(13,60),(22,70),(21,95),(0,98)])],
-    'fish': [(38, 123, [(0,13),(20,35),(22,57),(20,77),(0,78)])],
+    'fish': [(38, 123, [(0,13),(20,35),(22,57),(20,77),(0,78)]),
+             # The seated tail sits beside the back paw. Bowed poses also
+             # expose the tail root above it while the eyelids are closed.
+             (7, 12, [(0,64),(18,64),(20,77),(16,89),(0,90)]),
+             (51, 56, [(13,25),(27,25),(36,38),(36,55),(23,70),(13,62)]),
+             (64, 108, [(13,25),(27,25),(36,38),(36,55),(23,70),(13,62)]),
+             (131, 139, [(0,64),(18,64),(20,77),(16,89),(0,90)])],
     'eat': [(31, 124, [(85,0),(100,0),(100,84),(92,84),(84,52)])],
+    # In these blink poses the missing irises cannot restrict the pink-skin
+    # envelope. Clean only the raised tail, keeping eyelids and paws intact.
+    'punch': [(6, 8, [(0,25),(30,29),(34,53),(31,69),(0,74)]),
+              (25, 25, [(0,48),(30,48),(35,68),(35,78),(0,80)]),
+              (34, 35, [(0,45),(30,49),(34,64),(32,75),(0,78)])],
     'knead': [(0, 157, [(0,66),(19,68),(29,79),(27,99),(0,100)])],
+    # The tail meets the body beneath the left cheek. The three regions
+    # follow that junction through the swats and the closing blink.
+    'fly': [(49, 101, [(0,67),(20,67),(28,70),(42,73),(43,94),(29,100),(0,100)]),
+            (102, 169, [(0,67),(19,66),(24,68),(34,72),(35,93),(25,100),(0,100)]),
+            (170, 178, [(0,65),(20,65),(24,69),(24,93),(0,98)])],
     'tail-chase': [(6, 23, [(0,67),(20,69),(33,78),(31,100),(0,100)])],
     'ball-pounce': [(0, 123, [(0,68),(12,67),(25,79),(23,95),(0,97)])],
     'tower': [(66, 83, [(0,18),(14,23),(20,39),(20,48),(5,45),(0,39)]),

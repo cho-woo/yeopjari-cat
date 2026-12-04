@@ -29,6 +29,7 @@ final class MotionPacingReview {
     final long[] loadSince=new long[2];
     final int[] lastFrames={-1,-1};
     final String[] lastActions={"",""};
+    final long[] poseSince=new long[2];
     String trial="",previousPhase="";
     int focus;
     boolean home;
@@ -63,8 +64,14 @@ final class MotionPacingReview {
         }
         previousPhase=p;lastDraw=now;
         for(int i=0;i<2;i++){
-            PetScene.Actor a=scene.actors[i];if(a.clock==null)continue;
+            PetScene.Actor a=scene.actors[i];
+            if(a.clock==null){poseSince[i]=0;continue;}
             if(lastFrames[i]!=a.currentFrame()||!lastActions[i].equals(a.action)){
+                if(poseSince[i]!=0 && (trial.equals("pair") || i==focus) && lastActions[i].equals(a.action)){
+                    String group=trial.equals("pair")?"pair":"finger";
+                    gaps.computeIfAbsent(group+"/pose-exposure",k->new ArrayList<>()).add(now-poseSince[i]);
+                }
+                poseSince[i]=now;
                 actions.add(i+"/"+a.action);lastFrames[i]=a.currentFrame();lastActions[i]=a.action;
             }
         }
@@ -89,6 +96,7 @@ final class MotionPacingReview {
     };
     void begin(String name,int index){
         trial=name;focus=index;actions.clear();lastDraw=0;previousPhase="";
+        java.util.Arrays.fill(poseSince,0);
         trialStart=SystemClock.uptimeMillis();
     }
     void finishTrial()throws Exception{

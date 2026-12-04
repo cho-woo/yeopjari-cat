@@ -29,7 +29,7 @@ final class SceneView extends View {
     void wake(){invalidate();frames.wake();}
     void start(){if(!running){running=true;frames.start();}}
     void stop(){running=false;frames.stop();}
-    private boolean drawFrame(double elapsed){scene.tick(elapsed);invalidate();return scene.animating();}
+    private double drawFrame(double elapsed){scene.tick(elapsed);invalidate();return scene.nextDrawMs();}
     void resize(){
         if(getWidth()<=0||getHeight()<=0)return;
         float w=getWidth()/density(),h=getHeight()/density();

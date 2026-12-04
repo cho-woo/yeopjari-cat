@@ -9,7 +9,7 @@ final class PetSettings {
     PetSettings(Context context) { prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
     int coat() { return validCoat(prefs.getInt("coat", 0)); }
     int companionCoat() { return validCoat(prefs.getInt("companion_coat", 8)); }
-    static int validCoat(int c) { return c == 8 || c == 10 ? c : 0; }
+    static int validCoat(int c) { return c == 8 || c == 10 || c == PhotoCoat.ID ? c : 0; }
     boolean companion() { return prefs.getBoolean("companion", false); }
     boolean overlay() { return prefs.getBoolean("overlay", false); }
     float homeBottom(float height){
@@ -17,7 +17,7 @@ final class PetSettings {
         return height*(1-percent/100f);
     }
     boolean enabled() { return prefs.getBoolean("pets_enabled", true); }
-    static boolean changesScene(String key){return key!=null&&(key.equals("coat")||key.equals("companion")||key.equals("companion_coat")||key.equals("size")||key.equals("home_floor_percent"));}
+    static boolean changesScene(String key){return key!=null&&(key.equals("coat")||key.equals("companion")||key.equals("companion_coat")||key.equals("size")||key.equals("home_floor_percent")||key.equals(PhotoCoat.PREF));}
     int size() { return Math.max(52, Math.min(100, prefs.getInt("size", 74))); }
     int background() { return prefs.getInt("background", 0xffeae3f6); }
     String photo() { return prefs.getString("photo", ""); }

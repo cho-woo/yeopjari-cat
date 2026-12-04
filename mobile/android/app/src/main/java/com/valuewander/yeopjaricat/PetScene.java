@@ -41,6 +41,7 @@ final class PetScene {
         Step step;
         String action="idle",owner="",queued,loadingAction;
         float x,startX,offsetY,lift,startY,speed,fade;
+        float fadeMs=165;
         float nextGroundMin=Float.NaN;
         float fingerX,fingerY,attackX,attackY,jumpHeight,jumpDx,stopTravel;
         float carryLift,carryMs,landingDy,fingerMiss=Float.POSITIVE_INFINITY;
@@ -118,7 +119,13 @@ final class PetScene {
         void releaseClips(){if(!upcoming.isEmpty())upcoming=new java.util.HashMap<>();}
         void obtain(String name,MotionLibrary.Ready ready){
             MotionLibrary.Clip resident=upcoming.get(name);
-            if(resident!=null)ready.accept(resident);else library.request(coat,name,ready);
+            if(resident!=null)ready.accept(resident);
+            else{
+                MotionLibrary.Entry entry=MotionLibrary.Entry.INTRO;
+                if(step.bridge<0)entry=MotionLibrary.Entry.OUTRO;
+                else if(step.travel && sideReady && !step.fromStanding)entry=MotionLibrary.Entry.GAIT;
+                library.playOpening(coat,name,entry,ready);
+            }
         }
         void armFinger(){pendingMood=0;cancelSocial();cancelStory();fingerArmed=true;library.preload(coat,"run",null);library.preload(coat,"cursor-pounce",null);}
         void cancelStory(){
@@ -188,7 +195,7 @@ final class PetScene {
         }
         void request(String next){
             if(PetAppetite.food(next) && !appetite.accepts(next,System.currentTimeMillis())){fullReply();return;}
-            if(busy()){queued=next;return;}
+            if(busy()){queued=next;preloadEntrance(next);return;}
             start(next);
         }
         void goToHomeTap(float px,float py){
@@ -248,10 +255,13 @@ final class PetScene {
         void prepareAuto(){
             if(upcomingAuto!=null)return;
             upcomingAuto=chooseAuto();
-            String first=upcomingAuto;
+            preloadEntrance(upcomingAuto);
+        }
+        void preloadEntrance(String next){
+            String first=next;
             switch(first){
-                case "stalk":case "climb":case "hang":case "jump":case "cursor-pounce":
-                case "punch":case "reach":case "perch":first="walk";break;
+                case "stalk":case "climb":case "hang":first="walk";break;
+                case "perch":first="jump";break;
                 case "ball":case "ball-pounce":case "turn":case "brake":case "slide":case "stumble":first="run";break;
                 case "catnip":first="roll";break;
                 case "cushion":first="knead";break;
@@ -259,6 +269,7 @@ final class PetScene {
                 case "sleep-talk":first="loaf";break;
                 default:break;
             }
+            if(!sideReady && (first.equals("run") || sidePose(first)))library.preload(coat,"walk",null);
             library.preload(coat,first,null);
         }
         double timeToBoundary(){
@@ -397,7 +408,7 @@ final class PetScene {
                     if(!selfDirected && !owner.startsWith("pair-"))fullReply();
                     step=null;nextStep();return;
                 }
-                previousPose=idle;previousFrame=idleFrame;previousFacing=idleFacing;fade=0;
+                beginBlend(165);
                 clip=value;clock=value.clock();action=name;age=0;startX=x;startY=ground();gaitExit=false;
                 if(owner.equals("touch-warning"))clock=TouchMood.warning(clock,clip.glanceEnd);
                 if(step.direction!=0)facing=step.direction;
@@ -436,13 +447,21 @@ final class PetScene {
                     library.preload(coat,ahead.name,null);
                 if(finger){
                     if(name.equals("run"))reserve("cursor-pounce");
-                    if(name.equals("punch") || name.equals("reach"))reserve(MotionLibrary.WALK_RECOVERY);
+                    if(name.equals("punch") || name.equals("reach")){
+                        // With a companion the next approach can use the stride
+                        // as well as the recovery. Both come from the same atlas.
+                        if(actors[1]!=null)library.preload(coat,"walk",null);
+                        else reserve(MotionLibrary.WALK_RECOVERY);
+                    }
                 }
                 invalidate.run();
             });
         }
         boolean isJump(){return action.equals("jump")||action.equals("cursor-pounce");}
         boolean isStop(){return action.equals("slide")||action.equals("stumble")||action.equals("brake");}
+        void beginBlend(float duration){
+            previousPose=idle;previousFrame=idleFrame;previousFacing=idleFacing;fade=0;fadeMs=duration;
+        }
         void endStep(){
             boolean attack=action.equals("cursor-pounce")||action.equals("punch")||action.equals("reach");
             remember();
@@ -482,13 +501,23 @@ final class PetScene {
             float goal=nominal*(.94f+.14f*(float)Math.sin(clock.loopElapsed()*.0038));
             goal=Math.min(goal,(float)Math.sqrt(2*nominal*2.7*remaining));
             float acceleration=nominal*2.8f*(float)delta/1000;
-            speed+=clamp(goal-speed,-acceleration,acceleration);
-            float travel=Math.min(remaining,speed*(float)delta/1000);
+            float nextSpeed=speed+clamp(goal-speed,-acceleration,acceleration);
+            float travel=Math.min(remaining,nextSpeed*(float)delta/1000);
+            double gaitMs=travel/Math.max(1,clip.stride*size/clip.reference)*clip.loopMs;
+            if(clip.readyPages<clip.pages.length && !clip.hasFrame(clock.frameAfter(gaitMs,true)))return;
+            speed=nextSpeed;
             if(remaining>0){x+=left*travel/remaining;offsetY+=up*travel/remaining;}
-            clock.gait(travel/Math.max(1,clip.stride*size/clip.reference)*clip.loopMs);
+            clock.gait(gaitMs);
             if(remaining-travel<.12f){
                 if(owner.equals("finger")&&plan.isEmpty())appendCatch();
-                if(step.continuous){sideReady=true;endStep();}else{clock.exitLoop();gaitExit=true;}
+                if(step.continuous){sideReady=true;endStep();}
+                else if(clip.loopEnd==clip.frames.length || clip.hasFrame(clip.frames[clip.loopEnd])){
+                    // The last stride can finish on either paw. Retain that exact
+                    // drawing at the ground contact while the outro takes over.
+                    remember();
+                    beginBlend(165);
+                    clock.exitLoop();gaitExit=true;
+                }
             }
         }
         float fingerStandX(){int dir=toward(fingerX);
@@ -518,7 +547,8 @@ final class PetScene {
         }
         void beginFinger(float px,float py){
             fingerArmed=false;cancelSocial();cancelStory();fingerDown=true;owner="finger";fingerMiss=Float.POSITIVE_INFINITY;
-            fingerX=px;fingerY=py;fingerAim=115;reserve("run");reserve("cursor-pounce");invalidate.run();
+            fingerX=px;fingerY=py;fingerAim=115;
+            reserve("run");reserve("cursor-pounce");reserve("punch");invalidate.run();
         }
         void tick(double delta){
             if(controlled)return;
@@ -549,19 +579,28 @@ final class PetScene {
                 }
                 return;
             }
+            if(clip.loadFailed){cancelStory();restMs=4000;return;}
+            // While later atlas pages are decoding, never move the root or fire a
+            // contact without its drawing. Gait movement is checked by distance below.
+            boolean gait=step.travel && !gaitExit && clock.step()>=clip.loopStart;
+            if(!gait && clip.readyPages<clip.pages.length && !clip.hasFrame(clock.frameAfter(delta,false)))return;
             // Decode the next autonomous entrance while this recovery is still on screen.
             if(automatic && selfDirected && upcomingAuto==null && queued==null && !socialActive &&
                 pendingSocial.isEmpty() && age>250 && timeToBoundary()<2300)prepareAuto();
-            age+=delta;fade=Math.min(1,fade+(float)delta/165);
+            age+=delta;fade=Math.min(1,fade+(float)delta/fadeMs);
             if(fade>=1){previousPose=null;heldBlend=null;}
             if(step.travel){walk(delta);return;}
+            // Some hand-drawn care poses have 150–500 ms exposures. Ease only
+            // their held-pose changes; the normal 24 fps art stays untouched.
+            int index=clock.step();
+            if(clock.duration[index]>=120 && clock.exposureLeft()<=delta && index+1<clock.frame.length
+                    && clock.frame[index]!=clock.frame[index+1] && clock.duration[index+1]>=120){
+                remember();beginBlend(Math.min(100,clock.duration[index+1]*.6f));
+            }
             clock.advance(delta);
             if(step.bridge>0 && clock.step()>=clip.loopStart){endStep();return;}
             if(isJump()){
                 float phase=clamp((float)(clock.loopElapsed()/Math.max(1,clip.loopMs)),0,1);
-                // The paw strike follows landing. Its textures can wait for liftoff,
-                // leaving the first run and the planted crouch free of speculative work.
-                if(lift==0 && phase>0 && phase<1 && owner.equals("finger"))reserve("punch");
                 lift=4*jumpHeight*phase*(1-phase);x=startX+jumpDx*smooth(phase);
                 if(step.platform)offsetY=startY-floor+landingDy*smooth(phase);
                 if(owner.equals("finger") && phase>0 && phase<1){
@@ -719,7 +758,7 @@ final class PetScene {
         }
     }
     void social(String name,int leader){if(actors[1]==null)return;pendingSocial=name;socialLeader=leader;
-        for(Actor a:actors){a.queued=null;a.fingerArmed=false;}}
+        for(Actor a:actors){a.queued=null;a.fingerArmed=false;library.preload(a.coat,"walk",null);}}
     void cancelSocial(){if(socialActive)for(Actor a:actors)if(a!=null)a.cancelStory();socialActive=false;pendingSocial="";socialTimer=30000;}
     void socialTick(double dt){
         Actor a=actors[socialLeader],b=actors[1-socialLeader];
@@ -793,6 +832,29 @@ final class PetScene {
         socialPhase++;a.nextStep();b.nextStep();
     }
     boolean animating(){if(!settings.enabled())return false;for(Actor a:actors)if(a!=null&&a.busy()&&!a.controlled)return true;return false;}
+    double nextDrawMs(){
+        if(!settings.enabled())return 0;
+        double next=90;
+        boolean active=false;
+        for(Actor a:actors){
+            if(a==null || a.controlled)continue;
+            if(!a.busy()){
+                if(!a.fingerArmed && !socialActive && pendingSocial.isEmpty() &&
+                        a.restMs<=0 && (automatic || a.queued!=null))return 1;
+                continue;
+            }
+            active=true;
+            boolean moving=a.clock==null || a.step.travel || a.fade<1 || a.carryMs>0 ||
+                    a.isJump() || a.isStop() || a.action.equals("climb") || a.object.kind.equals("ball");
+            // A planted 24 fps clip should present on its next exposure, instead
+            // of rounding every change to a second, independent 30 Hz grid.
+            next=Math.min(next,moving?PetFrameLoop.MOVING_MS:Math.max(1,a.clock.exposureLeft()));
+        }
+        if(active)return next;
+        if((socialActive || !pendingSocial.isEmpty()) && actors[1]!=null &&
+                !actors[0].controlled && !actors[1].controlled && !actors[0].fingerArmed && !actors[1].fingerArmed)return 1;
+        return 0;
+    }
     void tick(double delta){
         if(closed||!settings.enabled()||delta<=0)return;
         double remaining=Math.min(delta,250);

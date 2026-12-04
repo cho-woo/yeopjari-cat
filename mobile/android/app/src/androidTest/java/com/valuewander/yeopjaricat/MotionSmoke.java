@@ -41,11 +41,13 @@ public final class MotionSmoke extends Instrumentation {
             }
             activity=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();
+            if(arguments!=null&&"photo-cat".equals(arguments.getString("mode"))){new PhotoCatReview(this).run();return;}
             if(arguments!=null&&"launcher-play".equals(arguments.getString("mode"))){new LauncherPlayReview(this).run();return;}
             if(arguments!=null&&"home-call".equals(arguments.getString("mode"))){new HomeCallReview(this).run();return;}
             if(arguments!=null&&"appetite".equals(arguments.getString("mode"))){new AppetiteReview(this).run();return;}
             if(arguments!=null&&"action-flow-film".equals(arguments.getString("mode"))){new ActionFlowReview(this).film();return;}
             if(arguments!=null&&"action-flow".equals(arguments.getString("mode"))){new ActionFlowReview(this).run();return;}
+            if(arguments!=null&&"gait-join".equals(arguments.getString("mode"))){new ActionFlowReview(this).gaitJoin();return;}
             if(arguments!=null&&"autoplay".equals(arguments.getString("mode"))){new AutomaticReview(this).run();return;}
             if(arguments!=null&&"touch-moods".equals(arguments.getString("mode"))){new TouchMoodReview(this).run();return;}
             if(arguments!=null&&"play-backdrops".equals(arguments.getString("mode"))){new PlayBackdropReview(this).run();return;}
