@@ -3729,7 +3729,8 @@ void SelectCharacter(cat::Character character) {
     if (!cat::IsValid(character)) return;
     if (character == g.preferences.character && !g.preferencesInvalid && !g.preferencesRecovered) return;
     const cat::Preferences selected{character, g.preferences.outfit};
-    const auto secondary=g.companionStore.enabled()?g.companionStore.state.preferences.character:cat::Character::Cream;
+    // Without a companion only the chosen coat stays decoded (~138 MB each).
+    const auto secondary=g.companionStore.enabled()?g.companionStore.state.preferences.character:character;
     if(!EnsureCareCoats(character,secondary))return;
     if (!SavePreferences(selected)) {EnsureCareCoats(g.preferences.character,secondary);return;}
     g.preferences = selected;
@@ -6711,7 +6712,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     GdiplusStartupInput startup;
     if (GdiplusStartup(&g.gdiplusToken, &startup, nullptr) != Ok || !LoadAtlas() ||
             !EnsureCareCoats(g.preferences.character,g.companionStore.enabled()?
-                g.companionStore.state.preferences.character:cat::Character::Cream)) {
+                g.companionStore.state.preferences.character:g.preferences.character)) {
         MessageBoxW(nullptr, L"고양이 그림을 불러오지 못했어요. 실행 파일을 다시 받아 주세요. 성장 기록은 그대로 남아 있어요.", kTitle, 0);
         ReleaseAtlases();
         if (g.gdiplusToken) GdiplusShutdown(g.gdiplusToken);
