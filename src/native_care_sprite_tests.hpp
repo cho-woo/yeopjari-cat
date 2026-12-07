@@ -281,9 +281,11 @@ int NativeActualCareSpriteRenderTest(std::string& context) {
             Color color;
             if(atlas.GetPixel(rect.x+x,rect.y+y,&color)!=Ok)return false;
             const unsigned alpha=color.GetA()<=16?0:color.GetA();
-            pixels[static_cast<std::size_t>(y)*rect.width+x]=(alpha<<24)|
-                (((color.GetR()*alpha+127)/255)<<16)|(((color.GetG()*alpha+127)/255)<<8)|
-                ((color.GetB()*alpha+127)/255);
+            const unsigned red=(color.GetR()*alpha+127)/255,blue=(color.GetB()*alpha+127)/255;
+            unsigned green=(color.GetG()*alpha+127)/255;
+            // Cream video sheets: the documented green-screen spill rule.
+            if(CreamVideoSheet(layout))green=std::min(green,std::max(red,blue));
+            pixels[static_cast<std::size_t>(y)*rect.width+x]=(alpha<<24)|(red<<16)|(green<<8)|blue;
         }
         return true;
     };
