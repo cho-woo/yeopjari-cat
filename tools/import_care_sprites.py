@@ -56,6 +56,9 @@ LAYOUT['cursor-pounce']=(21,'CursorPounce',8,1)
 LAYOUT['settle']=(22,'Settle',8,1)
 LAYOUT['tail-chase']=(23,'TailChase',8,1)
 LAYOUT['roll']=(24,'Roll',8,1)
+# Seated idle gestures filmed from the canonical front reference.
+IDLE_GESTURES=(('yawn','Yawn'),('ear-flick','EarFlick'),('greet','Greet'),('loaf','Loaf'),('sneeze','Sneeze'),('sniff','Sniff'))
+LAYOUT.update({name:(25+index,enum,8,1) for index,(name,enum) in enumerate(IDLE_GESTURES)})
 MAX_FRAMES=256
 MAX_STEPS=512
 MAX_CUES=64
@@ -447,7 +450,7 @@ def video_action_entries(root,originals):
             'Video action manifest drift')
     replacements=load_entries(manifest)
     sources={entry['clip']:entry['source'] for entry in json.loads(manifest.read_text(encoding='utf-8'))['clips']}
-    require({entry['clip'] for entry in replacements}=={'jump','groom','punch','knead','reach','ball','toy','brake','slide','stumble','climb','fish','fly','turn','walk','run','eat','cursor-pounce','sleep','settle','tail-chase','roll'} and
+    require({entry['clip'] for entry in replacements}=={'jump','groom','punch','knead','reach','ball','toy','brake','slide','stumble','climb','fish','fly','turn','walk','run','eat','cursor-pounce','sleep','settle','tail-chase','roll'}|{name for name,_ in IDLE_GESTURES} and
             all(entry['character']==0 for entry in replacements), 'Incomplete video action family')
     for entry in replacements:
         entry['asset_path']=(Path('assets/video-actions')/sources[entry['clip']]).as_posix()

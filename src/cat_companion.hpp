@@ -670,6 +670,11 @@ public:
                 s.animation.groundContact && !s.animation.centerPivot) {
             // A moving support carries the physical feet. Balance bends the
             // neck/chest locally; rotating the whole sprite would lift them.
+            // A filmed seated gesture cannot lean, so the joint pose that
+            // can is drawn for as long as the support keeps moving.
+            if(cat::animation::IsIdleGestureClip(s.animation.spriteClip)) {
+                s.animation.spriteClip=cat::sprite_sequence::Clip::None;s.animation.spriteTimed=false;
+            }
             s.animation.joints.headNod=std::clamp(s.animation.joints.headNod+
                 std::clamp(-s.physical.supportVelocityX/300.0,-.2,.2),-1.0,1.0);
             s.animation.joints.crouch=std::max(s.animation.joints.crouch,
@@ -696,7 +701,8 @@ public:
                 s.animation.spriteClip==cat::sprite_sequence::Clip::Eat ||
                 s.animation.spriteClip==cat::sprite_sequence::Clip::Treat ||
                 s.animation.spriteClip==cat::sprite_sequence::Clip::Fish ||
-                s.animation.spriteClip==cat::sprite_sequence::Clip::Punch)
+                s.animation.spriteClip==cat::sprite_sequence::Clip::Punch ||
+                s.animation.spriteClip==cat::sprite_sequence::Clip::Loaf)
             s.animation.spriteOptions.durationMs=nextDecision_>=motionStart_?nextDecision_-motionStart_:0;
         const auto gaitClip=cat::animation::AuthoredLocomotionClip(gait_);
         cat::animation::ApplyAuthoredLocomotion(s.animation,displayed,gait_,Registered(gaitClip)!=nullptr);
@@ -966,8 +972,12 @@ private:
             else if(m==cat::animation::Motion::Stretch)requestedClip=Clip::Settle;
             else if(m==cat::animation::Motion::TailChase)requestedClip=Clip::TailChase;
             else if(m==cat::animation::Motion::BellyRoll)requestedClip=Clip::Roll;
+            else requestedClip=cat::animation::IdleGestureClip(m);
         }
-        if(requestedClip!=Clip::None)duration=RegisteredDuration(requestedClip,duration);
+        // A loaf keeps the rest length that was asked for; its film only
+        // sets the shortest complete sit-down and stand-up.
+        if(requestedClip==Clip::Loaf)duration=std::max(duration,RegisteredDuration(requestedClip,duration));
+        else if(requestedClip!=Clip::None)duration=RegisteredDuration(requestedClip,duration);
         if(m==cat::animation::Motion::Sleep)if(const auto* sleep=Registered(Clip::Sleep))
             duration=std::max<std::uint64_t>(duration,
                 cat::animation::ReferenceSleepIntroMs(&sleep->program,sleep->frameCount)+1500);

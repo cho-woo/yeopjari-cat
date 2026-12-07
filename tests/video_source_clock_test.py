@@ -52,6 +52,30 @@ class SourceClockTest(unittest.TestCase):
                                 clock += step["ms"]
                             self.assertLessEqual(abs(clock-len(part_steps)*1000/24), .51)
                         continue
+                    if entry["clip"] == "loaf":
+                        # The entrance, the settled breathing and the exit
+                        # are one consecutive source segment. Only the rest
+                        # repeats: forward, then the same drawings backward.
+                        indices = proof["selected_frame_indices"]
+                        self.assertEqual(proof["source_fps"], 24)
+                        self.assertEqual(len(set(proof["selected_source_files"])), 1)
+                        self.assertEqual(indices, list(range(indices[0], indices[-1] + 1)))
+                        intro, loop, outro = (sequence[part] for part in ("intro", "loop", "outro"))
+                        settled = len(indices) - len(intro) - len(outro)
+                        self.assertGreater(settled, 2)
+                        forward = list(range(len(intro), len(intro) + settled))
+                        self.assertEqual([s["frame"] for s in intro], list(range(len(intro))))
+                        self.assertEqual([s["frame"] for s in loop], forward + forward[-2:0:-1])
+                        self.assertEqual([s["frame"] for s in outro], list(range(len(intro) + settled, len(indices))))
+                        exposure = {}
+                        for step in intro + loop + outro:
+                            self.assertEqual(exposure.setdefault(step["frame"], step["ms"]), step["ms"])
+                        elapsed = 0
+                        for ordinal in range(len(indices)):
+                            self.assertLessEqual(abs(elapsed - ordinal * 1000 / 24), 1)
+                            elapsed += exposure[ordinal]
+                        self.assertLessEqual(abs(elapsed - len(indices) * 1000 / 24), .51)
+                        continue
                     indices = proof["selected_frame_indices"]
                     self.assertEqual(proof["source_fps"], 24)
                     self.assertEqual(indices, list(range(indices[0], indices[-1] + 1)))

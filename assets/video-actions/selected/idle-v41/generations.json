@@ -1,0 +1,268 @@
+{
+  "schema": 1,
+  "created_date": "2026-12-07",
+  "provider": "Higgsfield",
+  "model": "minimax_h3_max",
+  "settings": {
+    "duration_seconds": 5,
+    "resolution": "768p",
+    "aspect_ratio": "1:1",
+    "frames": 124,
+    "fps": 24,
+    "start_image": "canonical front reference",
+    "end_image": "the same canonical front reference"
+  },
+  "credits_per_job": 12.5,
+  "shared_prompt_opening": "Animate the exact small established desktop kitten in the supplied identical first and last artwork. Preserve exact face, ears, iris colors, fur markings, white bib and paws where present, head-to-body proportions, illustrated soft 3D fur, size and floor height. The kitten stays the same small size in the centre of the frame exactly as in the first frame, with the same wide empty green margin on every side for the whole video. Uniform flat saturated #00FF00 background, no props, text, cast shadows or other animals. Locked orthographic camera, no cuts, no zoom in, no crop, no camera movement or reframing. The character must remain one connected animal throughout.",
+  "shared_prompt_ending": "The hindquarters stay on the same floor spot for the whole video. No walking away, no jumping, no rolling over, no sudden pose or root changes, no particles or effects.",
+  "jobs": [
+    {
+      "character": "cream",
+      "action": "yawn",
+      "job_id": "b6967d0d-0d70-4220-9ca4-ef0704fb36f4",
+      "source_file": "sources/idle-v41/cream-yawn.mp4",
+      "sha256": "ca269d4036d9e83550a286016bce5b36d54738609aa04cf867d905a4a15b0a19",
+      "reference_image": "references/cream-front-v29.png",
+      "reference_sha256": "707c5867047964cda72dff807b3772340ab00d6f73742a5eaf5324abd4f9f893",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/f91aa82183e14b82a31e69c0185697b5/cream-front-identity-v29.png",
+      "registered_clip": "yawn",
+      "action_prompt": "One complete big sleepy kitten yawn: start seated facing the camera in the exact reference pose. From 0.3 to 1.0 seconds the eyelids droop, the head tips slightly back and the ears relax outward. From 1.0 to 2.4 seconds the mouth opens wide into a big natural kitten yawn showing a small pink tongue and tiny teeth, eyes squeezed shut, whiskers pushed forward, chest rising, head tilting a little upward. From 2.4 to 3.3 seconds the mouth closes with one tiny lick of the lips, the head lowers back and the eyes open again with one slow blink. By 3.7 seconds return to the exact front-facing seated reference and hold it calmly until the end. All paws stay planted and the tail stays curled at its side."
+    },
+    {
+      "character": "tuxedo",
+      "action": "yawn",
+      "job_id": "f281e126-f797-4284-86d4-df6387d89db4",
+      "source_file": "sources/idle-v41/tuxedo-yawn.mp4",
+      "sha256": "194c8c8b5e6c1e19911f502f48844e127f21bdeffc41f0d7c456ed008dab75f1",
+      "reference_image": "references/tuxedo-front-v29.png",
+      "reference_sha256": "b8f2f17167c58e9a9fcb055b75f5fb811be0d4c5826d8c569e1fdd88e4bf1ec7",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/83c1feedbe4d49e7928fcd973495a776/tuxedo-front-identity-v29.png",
+      "registered_clip": "yawn",
+      "action_prompt": "One complete big sleepy kitten yawn: start seated facing the camera in the exact reference pose. From 0.3 to 1.0 seconds the eyelids droop, the head tips slightly back and the ears relax outward. From 1.0 to 2.4 seconds the mouth opens wide into a big natural kitten yawn showing a small pink tongue and tiny teeth, eyes squeezed shut, whiskers pushed forward, chest rising, head tilting a little upward. From 2.4 to 3.3 seconds the mouth closes with one tiny lick of the lips, the head lowers back and the eyes open again with one slow blink. By 3.7 seconds return to the exact front-facing seated reference and hold it calmly until the end. All paws stay planted and the tail stays curled at its side."
+    },
+    {
+      "character": "cream",
+      "action": "ear-flick",
+      "job_id": "e786fe84-b0c1-42ef-8cd6-8f495eca6218",
+      "source_file": "sources/idle-v41/cream-ear-flick.mp4",
+      "sha256": "5f2e3404d5c302a89be8a9f827de5e264465e75efc28d7a84cf653672f127881",
+      "reference_image": "references/cream-front-v29.png",
+      "reference_sha256": "707c5867047964cda72dff807b3772340ab00d6f73742a5eaf5324abd4f9f893",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/f91aa82183e14b82a31e69c0185697b5/cream-front-identity-v29.png",
+      "registered_clip": "ear-flick",
+      "action_prompt": "One short alert ear-flick reaction: start seated facing the camera in the exact reference pose. From 0.3 to 0.9 seconds the left ear twitches twice quickly, flicking outward and back. From 0.9 to 1.6 seconds the head tilts a little toward that side and the eyes glance sideways, curious. From 1.6 to 2.3 seconds the right ear twitches twice and the head tilts gently the other way with one soft blink. From 2.3 to 3.1 seconds the head returns upright, both ears settle and the eyes look forward again. By 3.3 seconds return to the exact front-facing seated reference and hold it calmly until the end. All paws stay planted and the tail stays curled at its side."
+    },
+    {
+      "character": "tuxedo",
+      "action": "ear-flick",
+      "job_id": "4f3d6a31-6147-40ea-8ce0-ffa68749c5f3",
+      "source_file": "sources/idle-v41/tuxedo-ear-flick.mp4",
+      "sha256": "c21b96c8d8b56ea89a750529db3b92c4411a984ad21563cd6922f5285e4f7cf6",
+      "reference_image": "references/tuxedo-front-v29.png",
+      "reference_sha256": "b8f2f17167c58e9a9fcb055b75f5fb811be0d4c5826d8c569e1fdd88e4bf1ec7",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/83c1feedbe4d49e7928fcd973495a776/tuxedo-front-identity-v29.png",
+      "registered_clip": "ear-flick",
+      "action_prompt": "One short alert ear-flick reaction: start seated facing the camera in the exact reference pose. From 0.3 to 0.9 seconds the left ear twitches twice quickly, flicking outward and back. From 0.9 to 1.6 seconds the head tilts a little toward that side and the eyes glance sideways, curious. From 1.6 to 2.3 seconds the right ear twitches twice and the head tilts gently the other way with one soft blink. From 2.3 to 3.1 seconds the head returns upright, both ears settle and the eyes look forward again. By 3.3 seconds return to the exact front-facing seated reference and hold it calmly until the end. All paws stay planted and the tail stays curled at its side."
+    },
+    {
+      "character": "cream",
+      "action": "greet",
+      "job_id": "fe3e3fb5-9bcd-478d-b773-501d2fdff499",
+      "source_file": "sources/idle-v41/cream-greet.mp4",
+      "sha256": "949140f614bb219d631767a0f885ba1bcdd2bd9ded9dfdd45602ad22a574469e",
+      "reference_image": "references/cream-front-v29.png",
+      "reference_sha256": "707c5867047964cda72dff807b3772340ab00d6f73742a5eaf5324abd4f9f893",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/f91aa82183e14b82a31e69c0185697b5/cream-front-identity-v29.png",
+      "registered_clip": "greet",
+      "action_prompt": "One happy greeting: start seated facing the camera in the exact reference pose. From 0.3 to 1.0 seconds the kitten perks up, the eyes brighten and the tail lifts straight up behind the body with a quivering tip. From 1.0 to 2.6 seconds it makes three tiny excited front-paw tippy-taps in place, left, right, left, while the upright tail quivers happily, the head bobs slightly and the mouth opens in a small happy meow with the eyes half closed in a smile. From 2.6 to 3.4 seconds the paws settle, the tail lowers and curls back to its side. By 3.7 seconds return to the exact front-facing seated reference and hold it calmly until the end. It never stands up fully."
+    },
+    {
+      "character": "tuxedo",
+      "action": "greet",
+      "job_id": "f8513424-9eb9-474c-a41f-f442b6c20e36",
+      "source_file": "sources/idle-v41/tuxedo-greet.mp4",
+      "sha256": "855d80c2d05232e74716b320d9c1aa84bba0f55448033f91a3df169b23c0db45",
+      "reference_image": "references/tuxedo-front-v29.png",
+      "reference_sha256": "b8f2f17167c58e9a9fcb055b75f5fb811be0d4c5826d8c569e1fdd88e4bf1ec7",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/83c1feedbe4d49e7928fcd973495a776/tuxedo-front-identity-v29.png",
+      "registered_clip": "greet",
+      "action_prompt": "One happy greeting: start seated facing the camera in the exact reference pose. From 0.3 to 1.0 seconds the kitten perks up, the eyes brighten and the tail lifts straight up behind the body with a quivering tip. From 1.0 to 2.6 seconds it makes three tiny excited front-paw tippy-taps in place, left, right, left, while the upright tail quivers happily, the head bobs slightly and the mouth opens in a small happy meow with the eyes half closed in a smile. From 2.6 to 3.4 seconds the paws settle, the tail lowers and curls back to its side. By 3.7 seconds return to the exact front-facing seated reference and hold it calmly until the end. It never stands up fully."
+    },
+    {
+      "character": "cream",
+      "action": "loaf",
+      "job_id": "7c27e615-6d3a-4ae3-9b59-9332fe0eed13",
+      "source_file": "sources/idle-v41/cream-loaf.mp4",
+      "sha256": "e24c4196118e1be8989d4e30ec7215f64b2d4892ce4e2eb21d38fe83860c1ea7",
+      "reference_image": "references/cream-front-v29.png",
+      "reference_sha256": "707c5867047964cda72dff807b3772340ab00d6f73742a5eaf5324abd4f9f893",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/f91aa82183e14b82a31e69c0185697b5/cream-front-identity-v29.png",
+      "registered_clip": "loaf",
+      "action_prompt": "One cozy bread-loaf rest: start seated facing the camera in the exact reference pose. From 0.3 to 1.6 seconds the kitten slowly lowers its chest to the floor and tucks both front paws neatly under its chest into a compact loaf pose facing the camera, tail wrapped along its side, eyes relaxing half closed. From 1.6 to 2.8 seconds it rests settled in the loaf pose with slow breathing and one slow contented blink. From 2.8 to 3.9 seconds it untucks the front paws, pushes the chest back up and sits upright again. By 4.2 seconds return to the exact front-facing seated reference and hold it calmly until the end. It never lies on its side."
+    },
+    {
+      "character": "tuxedo",
+      "action": "loaf",
+      "job_id": "a10a1d4d-8c18-4101-8b25-11936f1b591d",
+      "source_file": "sources/idle-v41/tuxedo-loaf.mp4",
+      "sha256": "e60644770d833009a78794e047d10db14904fff253787e2cf191f35a694c44c1",
+      "reference_image": "references/tuxedo-front-v29.png",
+      "reference_sha256": "b8f2f17167c58e9a9fcb055b75f5fb811be0d4c5826d8c569e1fdd88e4bf1ec7",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/83c1feedbe4d49e7928fcd973495a776/tuxedo-front-identity-v29.png",
+      "registered_clip": "loaf",
+      "action_prompt": "One cozy bread-loaf rest: start seated facing the camera in the exact reference pose. From 0.3 to 1.6 seconds the kitten slowly lowers its chest to the floor and tucks both front paws neatly under its chest into a compact loaf pose facing the camera, tail wrapped along its side, eyes relaxing half closed. From 1.6 to 2.8 seconds it rests settled in the loaf pose with slow breathing and one slow contented blink. From 2.8 to 3.9 seconds it untucks the front paws, pushes the chest back up and sits upright again. By 4.2 seconds return to the exact front-facing seated reference and hold it calmly until the end. It never lies on its side."
+    },
+    {
+      "character": "cream",
+      "action": "sneeze",
+      "job_id": "e5cc6c9d-f789-446b-a214-b6101ddabbdb",
+      "source_file": "sources/idle-v41/cream-sneeze.mp4",
+      "sha256": "5bbc097e0eb5087d76f8fb73a8b356c18648a3efcfd5ab12e25879fa36cac7bb",
+      "reference_image": "references/cream-front-v29.png",
+      "reference_sha256": "707c5867047964cda72dff807b3772340ab00d6f73742a5eaf5324abd4f9f893",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/f91aa82183e14b82a31e69c0185697b5/cream-front-identity-v29.png",
+      "registered_clip": "sneeze",
+      "action_prompt": "One cute kitten sneeze: start seated facing the camera in the exact reference pose. From 0.3 to 1.1 seconds the nose wrinkles, the eyes squint shut and the head slowly tips a little back as a sneeze builds, mouth slightly open. From 1.1 to 1.5 seconds one quick sneeze: the head bobs sharply forward a short way with the eyes squeezed shut and the ears flicking back, the whole body gives a small jolt, and the face stays turned toward the camera and fully visible. From 1.5 to 2.4 seconds the kitten gives two small quick head shakes with the ears wobbling, the face still visible. From 2.4 to 3.3 seconds it blinks twice, licks its nose once and looks forward a little dazed. By 3.7 seconds return to the exact front-facing seated reference and hold it calmly until the end. All paws stay planted. The head never drops below the chest and never hides the face. Absolutely no spray, droplets, mist, speed lines or drawn effects of any kind."
+    },
+    {
+      "character": "tuxedo",
+      "action": "sneeze",
+      "job_id": "a71e28d6-2b6f-4dd6-bce8-0121707c3c28",
+      "source_file": "sources/idle-v41/tuxedo-sneeze.mp4",
+      "sha256": "9a62cdc015f14b9e8deb0d6a7008d591dfb08d1a835f66b7a6d5e8b57ee5b5ce",
+      "reference_image": "references/tuxedo-front-v29.png",
+      "reference_sha256": "b8f2f17167c58e9a9fcb055b75f5fb811be0d4c5826d8c569e1fdd88e4bf1ec7",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/83c1feedbe4d49e7928fcd973495a776/tuxedo-front-identity-v29.png",
+      "registered_clip": "sneeze",
+      "action_prompt": "One cute kitten sneeze: start seated facing the camera in the exact reference pose. From 0.3 to 1.1 seconds the nose wrinkles, the eyes squint shut and the head slowly tips a little back as a sneeze builds, mouth slightly open. From 1.1 to 1.5 seconds one quick sneeze: the head bobs sharply forward a short way with the eyes squeezed shut and the ears flicking back, the whole body gives a small jolt, and the face stays turned toward the camera and fully visible. From 1.5 to 2.4 seconds the kitten gives two small quick head shakes with the ears wobbling, the face still visible. From 2.4 to 3.3 seconds it blinks twice, licks its nose once and looks forward a little dazed. By 3.7 seconds return to the exact front-facing seated reference and hold it calmly until the end. All paws stay planted. The head never drops below the chest and never hides the face. Absolutely no spray, droplets, mist, speed lines or drawn effects of any kind."
+    },
+    {
+      "character": "cream",
+      "action": "sniff",
+      "job_id": "7f09eb9b-d5a2-4116-a712-625ef7f92c33",
+      "source_file": "sources/idle-v41/cream-sniff.mp4",
+      "sha256": "b4d25fc54c82fe2b67853aff22bbf006b9fb1c07a706ec94d579d303f5bed1eb",
+      "reference_image": "references/cream-front-v29.png",
+      "reference_sha256": "707c5867047964cda72dff807b3772340ab00d6f73742a5eaf5324abd4f9f893",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/f91aa82183e14b82a31e69c0185697b5/cream-front-identity-v29.png",
+      "registered_clip": "sniff",
+      "action_prompt": "One curious air sniff: start seated facing the camera in the exact reference pose. From 0.3 to 1.0 seconds the kitten raises its nose a little and stretches its neck slightly forward, nose twitching rapidly, whiskers pushed forward, eyes curious. From 1.0 to 2.6 seconds it sniffs the air with small quick nose bobs, turning the head a little to the left, then a little to the right, ears pointing forward, the face always visible to the camera. From 2.6 to 3.3 seconds the head returns to centre and it gives one small satisfied blink. By 3.7 seconds return to the exact front-facing seated reference and hold it calmly until the end. All paws stay planted and the tail stays curled at its side. The head never goes down to the floor. Absolutely no floating objects, bubbles, scent trails or drawn effects of any kind."
+    },
+    {
+      "character": "tuxedo",
+      "action": "sniff",
+      "job_id": "9bfa7d0a-4d93-40db-85cf-634e134705f0",
+      "source_file": "sources/idle-v41/tuxedo-sniff.mp4",
+      "sha256": "37398906730753fa4334b45b48f2ed28ac8fd4434466ea3d9125dafef94510b0",
+      "reference_image": "references/tuxedo-front-v29.png",
+      "reference_sha256": "b8f2f17167c58e9a9fcb055b75f5fb811be0d4c5826d8c569e1fdd88e4bf1ec7",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/83c1feedbe4d49e7928fcd973495a776/tuxedo-front-identity-v29.png",
+      "registered_clip": "sniff",
+      "action_prompt": "One curious air sniff: start seated facing the camera in the exact reference pose. From 0.3 to 1.0 seconds the kitten raises its nose a little and stretches its neck slightly forward, nose twitching rapidly, whiskers pushed forward, eyes curious. From 1.0 to 2.6 seconds it sniffs the air with small quick nose bobs, turning the head a little to the left, then a little to the right, ears pointing forward, the face always visible to the camera. From 2.6 to 3.3 seconds the head returns to centre and it gives one small satisfied blink. By 3.7 seconds return to the exact front-facing seated reference and hold it calmly until the end. All paws stay planted and the tail stays curled at its side. The head never goes down to the floor. Absolutely no floating objects, bubbles, scent trails or drawn effects of any kind."
+    },
+    {
+      "character": "cream",
+      "action": "startled",
+      "job_id": "157efe68-709a-4b8c-8c49-96009d7c340b",
+      "source_file": "sources/idle-v41/cream-startled.mp4",
+      "sha256": "e6cccc5a2f69c04cf4181bc824dce9aafe0884d8caea237c49c47afc410ff54e",
+      "reference_image": "references/cream-front-v29.png",
+      "reference_sha256": "707c5867047964cda72dff807b3772340ab00d6f73742a5eaf5324abd4f9f893",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/f91aa82183e14b82a31e69c0185697b5/cream-front-identity-v29.png",
+      "registered_clip": null,
+      "note": "Retained for a later change. Startled is tied to short timed story steps and is not drawn from this film yet.",
+      "action_prompt": "One small startled flinch: start seated facing the camera in the exact reference pose. From 0.4 to 0.7 seconds the kitten suddenly flinches: the eyes go wide, the ears flatten back, the fur puffs slightly and the body jerks upward and leans back with the front paws lifting a tiny bit. From 0.7 to 1.8 seconds it stays tense and alert, ears swiveling, looking left then right with wide eyes. From 1.8 to 3.2 seconds the body relaxes, the ears come forward, the fur smooths and it gives one relieved slow blink. By 3.6 seconds return to the exact front-facing seated reference and hold it calmly until the end."
+    },
+    {
+      "character": "tuxedo",
+      "action": "startled",
+      "job_id": "ff8c02bf-fd46-4ff5-b301-b0d2fa3363a0",
+      "source_file": "sources/idle-v41/tuxedo-startled.mp4",
+      "sha256": "9d5548178baec72817164200d603ae90584c2aaf11629cfaefb14f0881a046b6",
+      "reference_image": "references/tuxedo-front-v29.png",
+      "reference_sha256": "b8f2f17167c58e9a9fcb055b75f5fb811be0d4c5826d8c569e1fdd88e4bf1ec7",
+      "reference_cdn_url": "https://cdn.aistudio.dropshot.io/public/mcp-uploads/prod/WMKX9JZ1/83c1feedbe4d49e7928fcd973495a776/tuxedo-front-identity-v29.png",
+      "registered_clip": null,
+      "note": "Retained for a later change. Startled is tied to short timed story steps and is not drawn from this film yet.",
+      "action_prompt": "One small startled flinch: start seated facing the camera in the exact reference pose. From 0.4 to 0.7 seconds the kitten suddenly flinches: the eyes go wide, the ears flatten back, the fur puffs slightly and the body jerks upward and leans back with the front paws lifting a tiny bit. From 0.7 to 1.8 seconds it stays tense and alert, ears swiveling, looking left then right with wide eyes. From 1.8 to 3.2 seconds the body relaxes, the ears come forward, the fur smooths and it gives one relieved slow blink. By 3.6 seconds return to the exact front-facing seated reference and hold it calmly until the end."
+    }
+  ],
+  "rejected": [
+    {
+      "action": "yawn",
+      "model": "seedance_2_5",
+      "coats": [
+        "cream",
+        "tuxedo"
+      ],
+      "job_ids": [
+        "f6520355-3828-43bf-a98a-d621f900e0a4",
+        "ba493fa8-0e69-4e45-9010-35cf19bad9aa"
+      ],
+      "credits": 56,
+      "reason": "The model enlarged the character 2.0 to 2.4 times, so the canonical reference scale was lost.",
+      "source_files": [
+        "sources/idle-v41/rejected/cream-yawn-seedance.mp4",
+        "sources/idle-v41/rejected/tuxedo-yawn-seedance.mp4"
+      ],
+      "sha256": [
+        "f05d26cd3a8345f16beb123e034b9ac7430e2b717a5e91e3d873821588c17789",
+        "236aa25862befee9789a938703faf6501e23f05522360c5095437f4acbca95c0"
+      ]
+    },
+    {
+      "action": "ear-flick",
+      "model": "seedance_2_0",
+      "coats": [
+        "cream"
+      ],
+      "job_ids": [
+        "702d5738-89e6-4f78-898c-14df64bb7582"
+      ],
+      "credits": 18,
+      "reason": "Enlarged framing, as above.",
+      "source_files": [
+        "sources/idle-v41/rejected/cream-ear-flick-seedance.mp4"
+      ],
+      "sha256": [
+        "0a96bc1adeaee9238183c9b344d93ffaf889ef7039d044aec5b9dfecdff9832b"
+      ]
+    },
+    {
+      "action": "sneeze",
+      "model": "minimax_h3_max",
+      "coats": [
+        "cream"
+      ],
+      "job_ids": [
+        "0f87a7f9-855e-42c2-99be-6f1e3f6344ff"
+      ],
+      "credits": 12.5,
+      "reason": "A drawn spray crossed the face; the retained take was prompted without effects.",
+      "source_files": [
+        "sources/idle-v41/rejected/cream-sneeze-spray.mp4"
+      ],
+      "sha256": [
+        "6c918d77d60237ff6a6989a4f99aa63bf2827e1bca97da0da3b2d158f0d6b929"
+      ]
+    },
+    {
+      "action": "sniff",
+      "model": "minimax_h3_max",
+      "coats": [
+        "cream"
+      ],
+      "job_ids": [
+        "f5a23b84-0fa8-4587-a198-5b3df004211b"
+      ],
+      "credits": 12.5,
+      "reason": "Floating particles appeared above the head; the retained take sniffs the air without them.",
+      "source_files": [
+        "sources/idle-v41/rejected/cream-sniff-particles.mp4"
+      ],
+      "sha256": [
+        "47801e98317215826e08670f15133ba0c781a55b59ad9daaa51ded79cb2246dd"
+      ]
+    }
+  ]
+}
