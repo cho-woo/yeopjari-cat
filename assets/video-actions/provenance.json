@@ -538,7 +538,7 @@
     },
     {
       "path": "selected/idle-v41/generations.json",
-      "sha256": "a4897695ba9049527c905f5fc6e9806a9be8cdaa94a9b21f0f7a71e5ef140bfb"
+      "sha256": "41915a9416bb82aa752f88f37d71032f1280c91380da417021eaf38ce63e13cd"
     },
     {
       "path": "selected/jump-v35/cream-source-000.png",
@@ -939,6 +939,26 @@
     {
       "path": "sources/idle-v41/cream-yawn.mp4",
       "sha256": "ca269d4036d9e83550a286016bce5b36d54738609aa04cf867d905a4a15b0a19"
+    },
+    {
+      "path": "sources/idle-v41/rejected/cream-ear-flick-seedance.mp4",
+      "sha256": "0a96bc1adeaee9238183c9b344d93ffaf889ef7039d044aec5b9dfecdff9832b"
+    },
+    {
+      "path": "sources/idle-v41/rejected/cream-sneeze-spray.mp4",
+      "sha256": "6c918d77d60237ff6a6989a4f99aa63bf2827e1bca97da0da3b2d158f0d6b929"
+    },
+    {
+      "path": "sources/idle-v41/rejected/cream-sniff-particles.mp4",
+      "sha256": "47801e98317215826e08670f15133ba0c781a55b59ad9daaa51ded79cb2246dd"
+    },
+    {
+      "path": "sources/idle-v41/rejected/cream-yawn-seedance.mp4",
+      "sha256": "f05d26cd3a8345f16beb123e034b9ac7430e2b717a5e91e3d873821588c17789"
+    },
+    {
+      "path": "sources/idle-v41/rejected/tuxedo-yawn-seedance.mp4",
+      "sha256": "236aa25862befee9789a938703faf6501e23f05522360c5095437f4acbca95c0"
     },
     {
       "path": "sources/idle-v41/tuxedo-ear-flick.mp4",
