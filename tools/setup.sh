@@ -28,3 +28,6 @@ test -z "$(git -C third_party/box2d status --porcelain)" || { echo 'Box2D has lo
 git -C third_party/box2d checkout --detach 8c661469c9507d3ad6fbd2fea3f1aa71669c2fe3
 test "$(git -C third_party/box2d rev-parse HEAD)" = 8c661469c9507d3ad6fbd2fea3f1aa71669c2fe3
 cp THIRD_PARTY_NOTICES.txt release/THIRD_PARTY_NOTICES.txt
+# Build-only packages for the embedded art compressor; pinned by hash.
+if [ ! -x .venv/bin/python ]; then python3 -m venv .venv; fi
+.venv/bin/python -m pip install --quiet --only-binary=:all: --require-hashes -r tools/requirements-build.txt

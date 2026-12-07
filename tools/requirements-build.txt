@@ -1,0 +1,14 @@
+# Build-only Python packages for tools/compress_embedded_art.py.
+# Installed by tools/setup.sh into .venv with --require-hashes (Linux x86_64,
+# CPython 3.12/3.13 wheels).
+pillow==12.0.0 \
+    --hash=sha256:b87843e225e74576437fd5b6a4c2205d422754f84a06942cfaf1dc32243e45a8 \
+    --hash=sha256:f4f1231b7dec408e8670264ce63e9c71409d9583dd21d32c163e25213ee2a344
+imagequant==1.1.6 \
+    --hash=sha256:5b2020930f43058a08764ad40d02278a3521591ff1a4335bde5b144abe403cd5 \
+    --hash=sha256:e15357b6fcd370bef2d29becaaf858e3500900602d5db3865b3f2717065ad39b
+cffi==2.1.1 \
+    --hash=sha256:c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf \
+    --hash=sha256:a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2
+pycparser==3.12 \
+    --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
