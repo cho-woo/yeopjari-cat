@@ -3557,13 +3557,20 @@ void RenderFrame(ULONGLONG ticks,bool withPresentation,bool submitWindow=true) {
     if (updateBubble || (ticks < g.bubbleUntil && !g.bubble.empty())) {
         const auto* bubbleText=updateBubble?cat::update::kCatUpdateMessage:g.bubble.c_str();
         const bool twoLines = !updateBubble&&g.bubble.find(L'\n') != std::wstring::npos;
-        const REAL width = static_cast<REAL>((KeyboardPlayActive()?236:132) * g.dpiScale), height = static_cast<REAL>((twoLines ? 44 : 28) * g.dpiScale);
+        Font font(L"Malgun Gothic", static_cast<REAL>(11 * g.dpiScale), FontStyleRegular, UnitPixel);
+        // Grow the bubble to its text so longer lines are not cut off; the
+        // bubble keeps its bottom edge at the same height above the cat.
+        RectF measured{};
+        graphics.MeasureString(bubbleText, -1, &font, PointF(0, 0), &measured);
+        const REAL minimumWidth = static_cast<REAL>((KeyboardPlayActive()?236:132) * g.dpiScale);
+        const REAL maximumWidth = static_cast<REAL>(g.surface.width) - static_cast<REAL>(8 * g.dpiScale);
+        const REAL width = std::min(maximumWidth, std::max(minimumWidth, measured.Width + static_cast<REAL>(18 * g.dpiScale)));
+        const REAL height = std::max(static_cast<REAL>((twoLines ? 44 : 28) * g.dpiScale), measured.Height + static_cast<REAL>(10 * g.dpiScale));
         const REAL x = std::clamp(center-width/2,static_cast<REAL>(g.work.left-windowLeft),
-            static_cast<REAL>(g.work.right-windowLeft)-width), y = static_cast<REAL>(g.surface.height - bottomInset - (twoLines ? 172 : 156) * g.dpiScale);
+            static_cast<REAL>(g.work.right-windowLeft)-width), y = static_cast<REAL>(g.surface.height - bottomInset - 128 * g.dpiScale) - height;
         GraphicsPath bubble; RoundedRect(bubble, x, y, width, height, static_cast<REAL>(11 * g.dpiScale));
         SolidBrush fill(Color(239, 255, 250, 240)); Pen border(Color(210, 204, 181, 162), static_cast<REAL>(0.8 * g.dpiScale));
         graphics.FillPath(&fill, &bubble); graphics.DrawPath(&border, &bubble);
-        Font font(L"Malgun Gothic", static_cast<REAL>(11 * g.dpiScale), FontStyleRegular, UnitPixel);
         SolidBrush text(Color(255, 110, 85, 68)); StringFormat format;
         format.SetAlignment(StringAlignmentCenter); format.SetLineAlignment(StringAlignmentCenter);
         graphics.DrawString(bubbleText, -1, &font, RectF(x, y, width, height), &format, &text);
