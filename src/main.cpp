@@ -15,6 +15,7 @@
 #include <shlobj.h>
 #include <commdlg.h>
 #include <dwmapi.h>
+#include <wtsapi32.h>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -38,6 +39,7 @@
 #include "cat_random_zoomies.hpp"
 #include "cat_keyboard_play.hpp"
 #include "cat_frame_timer.hpp"
+#include "cat_auto_quiet.hpp"
 #include "cat_gait_transition.hpp"
 #include "cat_memory.hpp"
 #include "cat_memory_motion.hpp"
@@ -102,6 +104,8 @@ constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kShowExisting = WM_APP + 2;
 constexpr UINT_PTR kTickTimer = 1;
 constexpr UINT kFrameTick = WM_APP+0x39b;
+// GUID_CONSOLE_DISPLAY_STATE: 0 off, 1 on, 2 dimmed.
+constexpr GUID kConsoleDisplayState{0x6fe69556,0x704a,0x47a0,{0x8f,0x24,0xc2,0x8d,0x93,0x6f,0xda,0x47}};
 constexpr int kFeedHotkey = 1, kSnackHotkey = 2, kHideHotkey = 3;
 // Retired motion/toy IDs stay inert, including queued older WM_HOTKEYs.
 constexpr int kKeyboardHotkey=0x2601;
@@ -411,6 +415,11 @@ struct App {
     bool nutritionMainPreserved = false, nutritionBackupPreserved = false;
     bool saveErrorShown = false, restoredBackup = false;
     bool hidden = false, menuOpen = false, dragging = false, moved = false;
+    // Only the ordinary desktop run steps aside for full-screen apps; native
+    // captures and self-tests keep their deterministic visibility.
+    bool autoQuietEnabled = false, sessionLocked = false, displayOff = false;
+    cat::auto_quiet::State autoQuiet;
+    HPOWERNOTIFY displayNotify = nullptr;
     bool initialized = false, closing = false;
     HMONITOR monitor = nullptr;
     RECT work{};
@@ -1885,9 +1894,10 @@ ULONGLONG PrimaryTakeoffMs(bool pounce=false) {
 void RefreshAnimationTimer() {
     if (!g.window) return;
     const auto ticks=g.frameEpoch?g.frameEpoch:GetTickCount64();
-    bool companionResting = true;
+    bool companionResting = true, companionAsleep = true;
     if (g.companionStore.enabled() && g.companionModel.Bound()) {
         const auto second = g.companionModel.View(ticks);
+        companionAsleep = second.motion == Motion::Sleep;
         companionResting = (second.motion == Motion::Sleep || second.motion == Motion::Idle || second.motion == Motion::Watch ||
             g.companionModel.HoldingFinalCarePose(ticks)) && second.physical.grounded &&
             std::abs(second.physical.velocityX) < .5 &&
@@ -1921,14 +1931,22 @@ void RefreshAnimationTimer() {
         (g.flyActive&&g.flySerial==g.motionSerial)||ticks<g.stopUntil||age<240||
         (g.motion==Motion::Sleep&&sleep&&age<cat::animation::ReferenceSleepIntroMs(&sleep->layout->program,
             sleep->layout->frameCount)+cat::care_presentation::Transition::DurationMs)||CarePresentationActive(ticks);
-    const UINT interval = g.hidden ? 250 : (g.menuOpen || g.dragging || (resting&&!idleActing&&!sourceActing&&!CursorNeedsFineCadence(ticks)) ? 40 : 16);
+    const bool quiet = resting&&!idleActing&&!sourceActing&&!CursorNeedsFineCadence(ticks);
+    // A settled sleeper is one held drawing plus a slowly rising "z" (about
+    // one pixel per 200 ms), so 10 FPS is visually identical and far cooler.
+    const bool deepSleep = quiet && g.motion == Motion::Sleep && companionAsleep && !g.menuOpen && !g.dragging &&
+        ticks >= g.bubbleUntil && !CatUpdateBubbleVisible();
+    const UINT interval = g.hidden ? 250 : deepSleep ? 100 : (g.menuOpen || g.dragging || quiet ? 40 : 16);
     const bool precise = interval == 16;
-    if (precise && !g.preciseTimer) g.preciseTimer = timeBeginPeriod(1) == TIMERR_NOERROR;
-    else if (!precise && g.preciseTimer) { timeEndPeriod(1); g.preciseTimer = false; }
     if(precise&&g.frameTimer.Enable(g.window,kFrameTick,interval)) {
+        // The high-resolution waitable timer needs no global timer period.
+        if (g.preciseTimer) { timeEndPeriod(1); g.preciseTimer = false; }
         KillTimer(g.window,kTickTimer);g.timerInterval=interval;return;
     }
     g.frameTimer.Disable();
+    // Only the ordinary Win32 timer fallback needs a 1 ms system period.
+    if (precise && !g.preciseTimer) g.preciseTimer = timeBeginPeriod(1) == TIMERR_NOERROR;
+    else if (!precise && g.preciseTimer) { timeEndPeriod(1); g.preciseTimer = false; }
     if (interval != g.timerInterval) {
         SetTimer(g.window, kTickTimer, interval, nullptr);
         g.timerInterval = interval;
@@ -3594,7 +3612,11 @@ HICON CreateCatIcon() {
 void UpdateTrayTip() {
     const auto age = cat::Age(g.pet.bornUtc, UtcNow());
     std::wstring tip = std::wstring(cat::CharacterName(g.preferences.character)) + L" · 함께 " + std::to_wstring(age.days + 1) + L"일\n밥 Ctrl+Alt+F · 츄르 Ctrl+Alt+T";
-    wcsncpy(g.tray.szTip, tip.c_str(), ARRAYSIZE(g.tray.szTip) - 1);
+    // Maintenance runs every 1.5 s; only wake the shell when the text changes.
+    wchar_t next[ARRAYSIZE(g.tray.szTip)]{};
+    wcsncpy(next, tip.c_str(), ARRAYSIZE(next) - 1);
+    if (wcscmp(next, g.tray.szTip) == 0) return;
+    wcscpy(g.tray.szTip, next);
     g.tray.uFlags = NIF_TIP; Shell_NotifyIconW(NIM_MODIFY, &g.tray);
 }
 void AddTray() {
@@ -3701,13 +3723,49 @@ void MaybeAskForFood(ULONGLONG ticks) {
     Speak(requests[std::uniform_int_distribution<int>(0, 2)(g.random)], 4200);
     SavePet(false); // Persist the two-hour request cooldown across restarts.
 }
-void ToggleHidden() {
+void SetHidden(bool hidden) {
+    if (g.hidden == hidden) return;
     StopKeyboardPlay(false,true);
-    g.hidden = !g.hidden;
+    g.hidden = hidden;
     g.prank.Clear();
     if (g.hidden) { ShowWindow(g.window, SW_HIDE); if (g.toyWindow) ShowWindow(g.toyWindow, SW_HIDE); }
     else { g.foodRequestAfter = std::max(g.foodRequestAfter, GetTickCount64() + 30000); g.updateAnnounceAfter = std::max(g.updateAnnounceAfter, GetTickCount64() + 30000); KeepOnWorkArea(); Render(); ShowWindow(g.window, SW_SHOWNOACTIVATE); SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
     RefreshAnimationTimer();
+}
+// Every person-initiated hide/show (hotkey, menu, tray, second launch).
+void ToggleHidden() {
+    SetHidden(!g.hidden);
+    g.autoQuiet.PersonToggled(g.hidden);
+}
+// A full-screen window on the cat's monitor: video, game, slideshow. Ordinary
+// maximized windows keep the taskbar visible and never count.
+bool FullscreenAppOnCatMonitor() {
+    QUERY_USER_NOTIFICATION_STATE state{};
+    if (FAILED(SHQueryUserNotificationState(&state))) return false;
+    const bool exclusive = state == QUNS_RUNNING_D3D_FULL_SCREEN;
+    if (!exclusive && state != QUNS_BUSY && state != QUNS_PRESENTATION_MODE) return false;
+    const HWND foreground = GetForegroundWindow();
+    if (!foreground || !IsWindowVisible(foreground)) return exclusive;
+    DWORD process = 0; GetWindowThreadProcessId(foreground, &process);
+    if (process == GetCurrentProcessId()) return false;
+    wchar_t name[32]{}; GetClassNameW(foreground, name, ARRAYSIZE(name));
+    if (!wcscmp(name, L"Progman") || !wcscmp(name, L"WorkerW") || !wcscmp(name, L"Shell_TrayWnd")) return false;
+    MONITORINFO info{}; info.cbSize = sizeof(info);
+    if (!g.monitor || !GetMonitorInfoW(g.monitor, &info)) return exclusive;
+    RECT window{};
+    if (FAILED(DwmGetWindowAttribute(foreground, DWMWA_EXTENDED_FRAME_BOUNDS, &window, sizeof(window))) &&
+            !GetWindowRect(foreground, &window)) return exclusive;
+    return window.left <= info.rcMonitor.left && window.top <= info.rcMonitor.top &&
+        window.right >= info.rcMonitor.right && window.bottom >= info.rcMonitor.bottom;
+}
+void UpdateAutoQuiet() {
+    if (!g.autoQuietEnabled || !g.initialized || g.closing) return;
+    cat::auto_quiet::Signals signals;
+    signals.locked = g.sessionLocked; signals.displayOff = g.displayOff;
+    signals.fullscreen = !signals.locked && !signals.displayOff && FullscreenAppOnCatMonitor();
+    const auto action = g.autoQuiet.Update(signals, g.hidden, g.menuOpen || g.dragging || updates.applying);
+    if (action == cat::auto_quiet::Action::Hide) SetHidden(true);
+    else if (action == cat::auto_quiet::Action::Show) SetHidden(false);
 }
 const wchar_t* PrimaryPersonalityLabel() {
     if (g.life.enabled() && g.life.state.temperament != cat::life::Temperament::Legacy)
@@ -5638,7 +5696,7 @@ void Tick() {
     UpdateKeyboardPlay(ticks,elapsed);
     g.prank.Tick(ticks);
     if (ticks >= g.nextMaintenance) {
-        KeepOnWorkArea(); SyncNutrition(UtcNow()); UpdateTrayTip(); g.nextMaintenance = ticks + 1500;
+        KeepOnWorkArea(); SyncNutrition(UtcNow()); UpdateTrayTip(); UpdateAutoQuiet(); g.nextMaintenance = ticks + 1500;
         if (!g.hidden) SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
     auditStep(0);
@@ -5745,6 +5803,20 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     }
     case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: if (g.initialized) { g.prank.Clear(); KeepOnWorkArea(); Render(); } return 0;
     case WM_DPICHANGED: if (g.initialized) { g.prank.Clear(); KeepOnWorkArea(); Render(); } return 0;
+    case WM_WTSSESSION_CHANGE:
+        if (wParam == WTS_SESSION_LOCK || wParam == WTS_SESSION_UNLOCK) {
+            g.sessionLocked = wParam == WTS_SESSION_LOCK; UpdateAutoQuiet();
+        }
+        return 0;
+    case WM_POWERBROADCAST:
+        if (wParam == PBT_POWERSETTINGCHANGE && lParam) {
+            const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lParam);
+            if (setting->PowerSetting == kConsoleDisplayState && setting->DataLength >= sizeof(DWORD)) {
+                DWORD value = 1; std::memcpy(&value, setting->Data, sizeof(value));
+                g.displayOff = value == 0; UpdateAutoQuiet();
+            }
+        }
+        return TRUE;
     case WM_QUERYENDSESSION: SavePet(false); return TRUE;
     case WM_ENDSESSION: if (wParam) { SavePet(false); } return 0;
     case WM_CLOSE: if (!g.closing) { StopKeyboardPlay(false,false);g.closing = true; updates.cancel.store(true); SavePet(false); DestroyWindow(window); } return 0;
@@ -5756,6 +5828,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         KillTimer(window, kTickTimer); UnregisterHotKey(window, kFeedHotkey); UnregisterHotKey(window, kSnackHotkey); UnregisterHotKey(window, kHideHotkey);
         UnregisterHotKey(window,kKeyboardHotkey);
         if (g.tray.hWnd) Shell_NotifyIconW(NIM_DELETE, &g.tray);
+        if (g.autoQuietEnabled) WTSUnRegisterSessionNotification(window);
+        if (g.displayNotify) { UnregisterPowerSettingNotification(g.displayNotify); g.displayNotify = nullptr; }
         PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(window, message, wParam, lParam);
@@ -6726,6 +6800,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
         ReleaseMutex(g.instanceMutex); CloseHandle(g.instanceMutex); if (SUCCEEDED(com)) CoUninitialize(); return 3;
     }
     g.prank.Initialize(instance);
+    g.autoQuietEnabled = true;
+    WTSRegisterSessionNotification(g.window, NOTIFY_FOR_THIS_SESSION);
+    g.displayNotify = RegisterPowerSettingNotification(g.window, &kConsoleDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE);
     POINT cursor{}; GetCursorPos(&cursor); g.monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY); KeepOnWorkArea(true);
     g.trayIcon = CreateCatIcon(); AddTray();
     const UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
