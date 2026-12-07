@@ -2011,7 +2011,8 @@ void SetMotion(Motion motion, ULONGLONG duration,ULONGLONG actionTicks=0,bool co
         motion==Motion::Treat?Clip::Treat:motion==Motion::Punch||
         (motion==Motion::ToyPaw&&!g.toyDispatching&&!EnvironmentBusy()&&!g.companionReaction)?Clip::Punch:
         motion==Motion::Knead?Clip::Knead:motion==Motion::Stretch?Clip::Settle:
-        motion==Motion::TailChase?Clip::TailChase:motion==Motion::BellyRoll?Clip::Roll:Clip::None;
+        motion==Motion::TailChase?Clip::TailChase:motion==Motion::BellyRoll?Clip::Roll:
+        cat::animation::IdleGestureClip(motion);
     if(const auto* asset=LoadedCareSprite(clip,g.preferences.character);asset && asset->layout->program.stepCount)
         duration=std::max<ULONGLONG>(duration,cat::sprite_sequence::ProgramDuration(asset->layout->program));
     if(motion==Motion::Jump || motion==Motion::Pounce) {
@@ -3008,7 +3009,7 @@ void DrawStyledAnimation(Graphics& graphics, cat::animation::Pose pose, REAL cen
     const auto calm=[](Clip clip) {return clip==Clip::Groom||clip==Clip::Sleep||clip==Clip::Eat||
         clip==Clip::Treat||clip==Clip::Fish||clip==Clip::Knead||clip==Clip::ToyPlay||clip==Clip::FlyHunt||
         clip==Clip::Brake||clip==Clip::Slide||clip==Clip::Stumble||clip==Clip::Settle||
-        clip==Clip::TailChase||clip==Clip::Roll;};
+        clip==Clip::TailChase||clip==Clip::Roll||cat::animation::IsIdleGestureClip(clip);};
     const bool hasCalm=std::any_of(g.careSprites.begin(),g.careSprites.end(),[&](const auto& sprite) {
         return sprite->layout->character==cat::sprite_assets::AuthoredCharacter(static_cast<unsigned>(character))&&calm(sprite->layout->clip);
     });
@@ -3345,7 +3346,9 @@ cat::animation::Pose PrimaryDisplayedPose(ULONGLONG ticks,const cat::physics::Po
     const Motion displayed = g.runningJump.active&&g.jumpPending&&PrimaryVideoGroundArt()?g.motion:cat::motion::DisplayedMotion(g.motion,g.walkingMotion,
         physical.grounded,g.waitingForStop,WalkingVelocity(physical));
     auto pose = cat::animation::Evaluate(displayed, actionElapsed, ticks, g.facing, g.gait);
-    if(pose.spriteTimed && (displayed==Motion::Eat || displayed==Motion::Treat || displayed==Motion::Punch))
+    // A loaf rests for as long as the behaviour asked, then plays its exit.
+    if(pose.spriteTimed && (displayed==Motion::Eat || displayed==Motion::Treat || displayed==Motion::Punch ||
+            displayed==Motion::Loaf))
         pose.spriteOptions.durationMs=g.nextDecision>=g.motionStart?g.nextDecision-g.motionStart:0;
     const bool authoredSleep=LoadedCareSprite(cat::sprite_sequence::Clip::Sleep,g.preferences.character)!=nullptr;
     if(displayed==Motion::Sleep) pose=cat::animation::EvaluateSleep(g.sleepVariant,actionElapsed,ticks,g.facing,g.perch.active&&!authoredSleep);
@@ -4942,7 +4945,8 @@ void DecideMotion() {
         selected==Motion::Zoomies?RegisteredRunSpeed(plan.speed):plan.speed) * g.dpiScale;
     SetMotion(selected, plan.durationMs);
     if (selected == Motion::Sneeze) {
-        Speak(L"에취!", 1200);
+        // The filmed sneeze winds up for about 1.3 seconds before it lands.
+        Speak(L"에취!", LoadedCareSprite(cat::sprite_sequence::Clip::Sneeze,g.preferences.character)?1900:1200);
     }
 }
 bool ContinueMemorySequence() {
@@ -5063,7 +5067,9 @@ cat::life::EventContext LifeEventContext(ULONGLONG ticks, bool decisionBoundary 
     if(g.motion==Motion::Punch && elapsed>=650 && requiredHits &&
             g.punchHits>=static_cast<int>(requiredHits) && g.prank.Active()) context.trigger=cat::life::Trigger::Punch;
     else if(g.motion==Motion::TailChase && elapsed>=1600) context.trigger=cat::life::Trigger::TailChase;
-    else if(g.motion==Motion::Sneeze && elapsed>=1200) context.trigger=cat::life::Trigger::Sneeze;
+    else if(g.motion==Motion::Sneeze && elapsed>=
+            (LoadedCareSprite(cat::sprite_sequence::Clip::Sneeze,g.preferences.character)?1700u:1200u))
+        context.trigger=cat::life::Trigger::Sneeze; // Only after the filmed sneeze has landed.
     const auto physical=g.physics.CurrentPose();
     const auto [low,high]=MovementBoundsLogical();
     context.edgeDistanceLogical=std::max(0.0,std::min(physical.x-low,high-physical.x));

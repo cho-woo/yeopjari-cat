@@ -54,7 +54,8 @@ constexpr int ResourceId(cat::sprite_sequence::Clip clip,unsigned character) {
     if(clip==cat::sprite_sequence::Clip::Reach)return 441+static_cast<int>(character*2);
     if(clip==cat::sprite_sequence::Clip::TailChase)return 450+static_cast<int>(character*2);
     if(clip==cat::sprite_sequence::Clip::Roll)return 451+static_cast<int>(character*2);
-    if(clip>=cat::sprite_sequence::Clip::BallPlay&&clip<=cat::sprite_sequence::Clip::Settle)
+    if((clip>=cat::sprite_sequence::Clip::BallPlay&&clip<=cat::sprite_sequence::Clip::Settle)||
+       (clip>=cat::sprite_sequence::Clip::Yawn&&clip<=cat::sprite_sequence::Clip::Sniff))
         return 430+static_cast<int>(character*32+static_cast<unsigned>(clip)-static_cast<unsigned>(cat::sprite_sequence::Clip::BallPlay));
     return 0;
 }

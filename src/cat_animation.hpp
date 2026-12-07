@@ -77,6 +77,19 @@ struct Pose {
 
 // Authored artwork is an optional presentation layer. Canonical frame IDs,
 // physical root height and saved state remain independent of sheet layouts.
+// Seated idle gestures with their own filmed drawings. Every caller that
+// starts, times or draws one of these motions asks here, so the primary cat
+// and the companion cannot disagree about which motions are filmed.
+constexpr cat::sprite_sequence::Clip IdleGestureClip(Motion motion) {
+    using Clip=cat::sprite_sequence::Clip;
+    return motion==Motion::Yawn?Clip::Yawn:motion==Motion::EarFlick?Clip::EarFlick:
+        motion==Motion::TailRaise?Clip::Greet:motion==Motion::Loaf?Clip::Loaf:
+        motion==Motion::Sneeze?Clip::Sneeze:motion==Motion::Sniff?Clip::Sniff:Clip::None;
+}
+constexpr bool IsIdleGestureClip(cat::sprite_sequence::Clip clip) {
+    return clip>=cat::sprite_sequence::Clip::Yawn&&clip<=cat::sprite_sequence::Clip::Sniff;
+}
+
 inline void AttachSprite(Pose& pose,cat::sprite_sequence::Clip clip,std::uint64_t elapsed,
                          const cat::sprite_sequence::Options& options={}) {
     pose.spriteClip=clip;pose.spriteTimed=true;
@@ -600,7 +613,11 @@ inline Pose Evaluate(Motion motion, std::uint64_t elapsed, std::uint64_t ticks, 
         AttachSprite(p,Clip::Punch,elapsed);
         break;
     case Motion::Jump:AttachSprite(p,Clip::Jump,elapsed);break;
-    default:break;
+    default:
+        // The joint pose above remains the fallback for a coat without
+        // the filmed gesture.
+        if(const auto gesture=IdleGestureClip(motion);gesture!=Clip::None)AttachSprite(p,gesture,elapsed);
+        break;
     }
     return p;
 }

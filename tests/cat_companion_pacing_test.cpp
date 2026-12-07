@@ -220,8 +220,10 @@ void SocialGesturesFinishBeforeFollowingTheNextPosition() {
         c.primary.x+=100; // The other cat shifts after the gesture has begun.
         const auto* knead=cat::sprite_assets::Find(cat::sprite_sequence::Clip::Knead,0,cat::sprite_assets::kCareSprites);
         const auto* punch=cat::sprite_assets::Find(cat::sprite_sequence::Clip::Punch,0,cat::sprite_assets::kCareSprites);
+        const auto* sniff=cat::sprite_assets::Find(cat::sprite_sequence::Clip::Sniff,0,cat::sprite_assets::kCareSprites);
         const auto duration=kind==Interaction::Paw&&punch?cat::sprite_sequence::ProgramDuration(punch->program):
-            kind==Interaction::FoodCompetition&&knead?std::max<std::uint64_t>(2000,cat::sprite_sequence::ProgramDuration(knead->program)):2000;
+            kind==Interaction::FoodCompetition&&knead?std::max<std::uint64_t>(2000,cat::sprite_sequence::ProgramDuration(knead->program)):
+            kind==Interaction::Sniff&&sniff?cat::sprite_sequence::ProgramDuration(sniff->program):2000;
         while(c.ticks<100+duration-50) {Step(model,c);CHECK(model.View(c.ticks).motion==gesture);}
         while(c.ticks<100+duration+50)Step(model,c);
         CHECK(cat::animation::Walking(model.View(c.ticks).motion));

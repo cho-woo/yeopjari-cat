@@ -34,6 +34,9 @@ RESOURCE.update({'walk':400,'run':401,'eat':118})
 RESOURCE['sleep']=114
 RESOURCE['settle']=439
 RESOURCE.update({'tail-chase':450,'roll':451})
+# Seated idle gestures. The seven numbers after the two paw films are free.
+IDLE_GESTURES=('yawn','ear-flick','greet','loaf','sneeze','sniff')
+RESOURCE.update({name:442+index for index,name in enumerate(IDLE_GESTURES)})
 SOURCE_ACTION = {'groom': 'wipe', 'punch': 'punch', 'jump': 'jump', 'knead': 'knead', 'reach': 'reach'}
 SOURCE_ACTION.update({name:name for name in ('ball','toy','brake','slide','stumble','climb')})
 SOURCE_ACTION['fish']='fish'
@@ -44,6 +47,7 @@ SOURCE_ACTION.update({'walk':'walk','run':'run','eat':'eat'})
 SOURCE_ACTION['sleep']='sleep-entry'
 SOURCE_ACTION['settle']='grounded-settle'
 SOURCE_ACTION.update({'tail-chase':'tail-chase','roll':'roll'})
+SOURCE_ACTION.update({name:name for name in IDLE_GESTURES})
 IDENTITY_PATH=DIRECTORY/'identity-v29.json'
 IDENTITY=json.loads(IDENTITY_PATH.read_text(encoding='utf-8')) if IDENTITY_PATH.exists() else {'clips':{}}
 REACH_KEYS = {
@@ -96,10 +100,15 @@ def background_palette(rgb):
     return cv2.kmeans(border[::4],12,None,(cv2.TERM_CRITERIA_EPS|cv2.TERM_CRITERIA_MAX_ITER,20,.5),1,cv2.KMEANS_PP_CENTERS)[2]
 
 
-def foreground(rgb, palette=None, remove_ball=False, remove_wall=False, keep_feather=False, keep_fly=False):
+def foreground(rgb, palette=None, remove_ball=False, remove_wall=False, keep_feather=False, keep_fly=False, haze=False):
     values = rgb.astype(np.float32)
     red, green, blue = values.transpose(2, 0, 1)
     backdrop = green > np.maximum(red, blue) * 1.22 + 12
+    if haze:
+        # A generated sneeze may paint a pale breath over the backdrop. It
+        # is white mixed into chroma green, so green still leads red and
+        # blue; fur, skin and irises never do outside the antialiased rim.
+        backdrop |= (green - np.maximum(red, blue) > 14) & (green > 120)
     border=np.concatenate((rgb[0],rgb[-1],rgb[:,0],rgb[:,-1]))
     if (border.max(axis=1)<12).mean()>.5:
         backdrop |= values.max(axis=2)<4
@@ -169,6 +178,12 @@ def foreground(rgb, palette=None, remove_ball=False, remove_wall=False, keep_fea
     edge = (alpha > 0) & (alpha < 245)
     corrected = rgb.copy()
     corrected[:, :, 1][edge] = np.minimum(green, np.maximum(red, blue))[edge].astype(np.uint8)
+    if haze:
+        # The same breath also crosses the body for a drawing or two. No part
+        # of either coat is greener than it is red or blue, so the tint can be
+        # taken back out without touching fur, skin or eyes.
+        tinted = (alpha > 0) & (green > np.maximum(red, blue))
+        corrected[:, :, 1][tinted] = np.minimum(np.maximum(red, blue), (red + blue) / 2 + 8)[tinted].astype(np.uint8)
     corrected[alpha == 0] = 0
     return Image.fromarray(np.dstack((corrected, alpha)), 'RGBA')
 
@@ -276,7 +291,7 @@ def jump_ear_weights(rgba, anchor_x, skin_weight):
     return skin_weight
 
 
-def snow_material(source, eyes, props=None, strict_skin=False, jump_anchor_x=None):
+def snow_material(source, eyes, props=None, strict_skin=False, jump_anchor_x=None, closed_eye_skin=False):
     rgba = np.asarray(source)
     rgb = rgba[:, :, :3].astype(np.float32)
     red, green, blue = rgb.transpose(2, 0, 1)
@@ -315,9 +330,26 @@ def snow_material(source, eyes, props=None, strict_skin=False, jump_anchor_x=Non
             # Peach tail stripes overlap ear pigment. Only the connected
             # head region or genuinely pink pads may retain that material.
             pink &= head|(blue>=green)
+        if closed_eye_skin:
+            # A yawn or sneeze closes both eyes, so no head envelope can be
+            # placed, and a raised greeting tail crosses the envelope. Ear,
+            # nose and tongue skin keeps more blue than the ginger tail and
+            # ear-back stripes of the same hue; the open mouth is a far
+            # deeper red than any fur.
+            pink &= (blue>=green*.7)|((red>green*2)&(blue>=green*.5))|(red>green*2.6)
     weight = np.clip((red - green - 8) / 20, 0, 1) * np.clip((18 - (green - blue)) / 12, 0, 1) * pink
     if strict_skin:
         weight=np.clip((red-green-42)/10,0,1)*np.clip((18-hue)/4,0,1)*pink
+    if closed_eye_skin and weight.any():
+        # A lowered head shows a sliver of ginger shadow at each folded ear
+        # tip. Left as skin on a white coat it reads as a speck of dirt; real
+        # ears, blush, nose and tongue are larger or sit lower on the face.
+        opaque=np.flatnonzero((rgba[:,:,3]>128).any(axis=1))
+        limit=opaque[0]+.35*(opaque[-1]-opaque[0]+1) if len(opaque) else 0
+        count,labels,stats,centers=cv2.connectedComponentsWithStats((weight>.2).astype(np.uint8),8)
+        for component in range(1,count):
+            if stats[component,cv2.CC_STAT_AREA]<30 and centers[component][1]<limit:
+                weight[labels==component]=0
     if jump_anchor_x is not None:
         weight = jump_ear_weights(rgba, jump_anchor_x, weight)
     result = result * (1 - weight[:, :, None]) + rgb * weight[:, :, None]
@@ -419,7 +451,8 @@ def bake(clip, character, indices):
     for ordinal, source_index in enumerate(indices):
         original=chosen[ordinal]
         local_palette=background_palette(original) if clip=='stumble' and character=='cream' else palette
-        image = foreground(original,local_palette,clip=='ball',clip=='climb',clip in ('toy','fish','eat'),clip=='fly')
+        image = foreground(original,local_palette,clip=='ball',clip=='climb',clip in ('toy','fish','eat'),clip=='fly',
+            haze=bool(settings.get('haze_key')))
         anchor_x, anchor_y = center, float(image.getbbox()[3])
         source_registration=settings.get('source_registration',{}).get(selected_files[ordinal],{})
         ground_root=source_registration.get('fixed_ground_root',settings.get('fixed_ground_root',{}).get(character))
@@ -599,6 +632,13 @@ def main(only=None,materials_only=False,metadata_only=False):
             intro=IDENTITY['clips'][clip]['intro_frames']
             sequence={'intro':steps[:intro],'loop':[steps[intro-1]],'outro':steps[intro:],
                 'finish':'hold','duration_ms':0,'events':[]}
+        elif clip=='loaf':
+            # The settled drawings breathe forward and back, so a rest of any
+            # length never repeats a jump between its last and first drawing.
+            layout=IDENTITY['clips'][clip];intro=layout['intro_frames'];loop=layout['loop_frames']
+            settled=steps[intro:intro+loop]
+            sequence={'intro':steps[:intro],'loop':settled+settled[-2:0:-1],'outro':steps[intro+loop:],
+                'finish':'complete','duration_ms':0,'events':[]}
         elif clip in ('jump','cursor-pounce'):
             intro = IDENTITY['clips'][clip].get('intro_frames',18) if clip in IDENTITY['clips'] else indices.index(60)
             landing = IDENTITY['clips'][clip].get('landing_frame',39) if clip in IDENTITY['clips'] else indices.index(81)
@@ -680,7 +720,8 @@ def main(only=None,materials_only=False,metadata_only=False):
                     props=region&(metal|food) if np.count_nonzero(region&metal)>30 else None
                 painted, checks = snow_material(local, local_mask, props,
                     bool(IDENTITY['clips'].get(clip,{}).get('strict_pink_skin')),
-                    jump_anchor_x=record['anchor'][0] if clip == 'jump' else None)
+                    jump_anchor_x=record['anchor'][0] if clip == 'jump' else None,
+                    closed_eye_skin=bool(IDENTITY['clips'].get(clip,{}).get('closed_eye_skin_guard')))
                 if not checks['alpha_exact'] or not checks['skin_rgb_exact']:
                     raise ValueError(f'OddEye {clip} frame {index} changed geometry or skin: {checks}')
                 snow.paste(painted, (x, y))
@@ -699,7 +740,8 @@ def main(only=None,materials_only=False,metadata_only=False):
                 'iris_mask': 'odd-eye-masks/' + snow_path.name, 'iris_mask_sha256': sha(mask_path),
                 'alpha_exact': True, 'skin_rgb_exact': True})
             iris['atlases'].append({'base_resource_id': resource, 'source': snow_path.name, 'frames': annotations})
-    entries.sort(key=lambda e:list(old_entries).index(e['clip']))
+    order=list(old_entries)+[clip for clip in RESOURCE if clip not in old_entries]
+    entries.sort(key=lambda e:order.index(e['clip']))
     styles['atlases'].sort(key=lambda e:style_order.get((e['character'],e['base_resource_id']),100000))
     odd_policy['atlases'].sort(key=lambda e:policy_order.get(e['base_resource_id'],100000))
     iris['atlases'].sort(key=lambda e:iris_order.get(e['base_resource_id'],100000))

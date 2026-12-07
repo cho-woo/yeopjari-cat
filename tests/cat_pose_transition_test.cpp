@@ -6,6 +6,9 @@ using namespace cat::animation;
 int main() {
     PoseTransition transition;
     auto loaf=Evaluate(Motion::Loaf,6000,6000,1);
+    // Cream has a filmed loaf, which joins through the care presentation.
+    // This transition serves the joint fallback of a coat without that film.
+    loaf.spriteClip=cat::sprite_sequence::Clip::None;loaf.spriteTimed=false;
     auto idle=Evaluate(Motion::Idle,0,6000,1); idle.joints={};
     assert(loaf.joints.crouch==1);
     assert(transition.Apply(loaf,1000,1).joints.crouch==1);
