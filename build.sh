@@ -37,12 +37,17 @@ for DESKCAT_SOURCE in "$DESKCAT_BOX2D"/src/*.c; do
   DESKCAT_BOX2D_OBJECTS+=("$DESKCAT_OBJECT")
 done
 "$DESKCAT_ARCHIVER" rcs "$DESKCAT_BOX2D_BUILD/libbox2d.a" "${DESKCAT_BOX2D_OBJECTS[@]}"
+# Embed 256-colour copies of the large motion sheets (sources stay unchanged).
+# Writes build/rc/*.rc and build/embedded_art.generated.hpp.
+DESKCAT_PYTHON="$DESKCAT_ROOT/.venv/bin/python"
+[[ -x "$DESKCAT_PYTHON" ]] || { echo 'Run tools/setup.sh first (.venv with build packages).' >&2; exit 1; }
+"$DESKCAT_PYTHON" "$DESKCAT_ROOT/tools/compress_embedded_art.py" --out "$DESKCAT_ROOT/build"
 cd "$DESKCAT_ROOT/src"
 # LLVM windres must receive the source encoding explicitly: the RC pragma alone
 # does not select UTF-8 in this toolchain's preprocessing/resource pipeline.
-"$DESKCAT_RC" --codepage=65001 resources.rc -O coff -o "$DESKCAT_ROOT/build/resources.o"
+"$DESKCAT_RC" --codepage=65001 -I. "$DESKCAT_ROOT/build/rc/resources.rc" -O coff -o "$DESKCAT_ROOT/build/resources.o"
 "$DESKCAT_COMPILER" -std=c++17 -O2 -static -municode -mwindows -Wl,-s -Wall -Wextra \
-  -I"$DESKCAT_BOX2D/include" main.cpp cat_physics.cpp "$DESKCAT_ROOT/build/resources.o" \
+  -DYEOPJARI_EMBEDDED_ART -I"$DESKCAT_ROOT/build" -I"$DESKCAT_BOX2D/include" main.cpp cat_physics.cpp "$DESKCAT_ROOT/build/resources.o" \
   "$DESKCAT_BOX2D_BUILD/libbox2d.a" \
   -lmfuuid -lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -lcomdlg32 -lshlwapi -lwinhttp -lbcrypt -lversion -lwinmm -ldwmapi -lwtsapi32 \
   -o "$DESKCAT_ROOT/release/YeopjariCat.exe"

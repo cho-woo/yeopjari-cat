@@ -165,6 +165,17 @@ struct UpdateState {
     ~UpdateState() { Stop(); }
 } updates;
 
+// Sheets are registered as RGBA (PNG colour type 6). Release builds embed
+// palette copies (type 3, with per-entry alpha) that decode to the same
+// 32-bit frames; see tools/compress_embedded_art.py.
+constexpr bool EmbeddedSheetColorType(BYTE type) {return type==6||type==3;}
+#ifdef YEOPJARI_EMBEDDED_ART
+#include "embedded_art.generated.hpp"
+inline const char* EmbeddedSheetSha256(int id,const char* registered) {return cat::embedded_art::EmbeddedSha256(id,registered);}
+#else
+inline const char* EmbeddedSheetSha256(int,const char* registered) {return registered;}
+#endif
+
 struct Surface {
     HDC dc = nullptr;
     HBITMAP bitmap = nullptr, old = nullptr;
@@ -1433,7 +1444,7 @@ bool DecodeCareBitmap(int resourceId,unsigned imageWidth,unsigned imageHeight,Ca
             std::memcmp(bytes,"\x89PNG\r\n\x1a\n",8)!=0||std::memcmp(bytes+12,"IHDR",4)!=0)return false;
     const auto big=[](const BYTE* p){return static_cast<std::uint32_t>(p[0])<<24|
         static_cast<std::uint32_t>(p[1])<<16|static_cast<std::uint32_t>(p[2])<<8|p[3];};
-    if(big(bytes+16)!=imageWidth||big(bytes+20)!=imageHeight||bytes[24]!=8||bytes[25]!=6)return false;
+    if(big(bytes+16)!=imageWidth||big(bytes+20)!=imageHeight||bytes[24]!=8||!EmbeddedSheetColorType(bytes[25]))return false;
     const auto memory=GlobalAlloc(GMEM_MOVEABLE,count);if(!memory)return false;
     const auto target=GlobalLock(memory);if(!target){GlobalFree(memory);return false;}
     std::memcpy(target,bytes,count);GlobalUnlock(memory);
@@ -1485,7 +1496,7 @@ std::unique_ptr<CareSpriteAtlas> LoadReviewCareSprite(const cat::sprite_assets::
             std::memcmp(bytes,"\x89PNG\r\n\x1a\n",8)!=0||std::memcmp(bytes+12,"IHDR",4)!=0)return {};
     const auto big=[](const BYTE* p){return static_cast<std::uint32_t>(p[0])<<24|
         static_cast<std::uint32_t>(p[1])<<16|static_cast<std::uint32_t>(p[2])<<8|p[3];};
-    if(big(bytes+16)!=layout.imageWidth||big(bytes+20)!=layout.imageHeight||bytes[24]!=8||bytes[25]!=6)return {};
+    if(big(bytes+16)!=layout.imageWidth||big(bytes+20)!=layout.imageHeight||bytes[24]!=8||!EmbeddedSheetColorType(bytes[25]))return {};
     const auto memory=GlobalAlloc(GMEM_MOVEABLE,count);if(!memory)return {};
     const auto target=GlobalLock(memory);if(!target){GlobalFree(memory);return {};}
     std::memcpy(target,bytes,count);GlobalUnlock(memory);
@@ -1539,7 +1550,7 @@ bool LoadCareSprites() {
             static_cast<std::uint32_t>(p[1])<<16 | static_cast<std::uint32_t>(p[2])<<8 | p[3];};
         const auto width=big(bytes+16),height=big(bytes+20);
         if(width!=layout.imageWidth || height!=layout.imageHeight || width>cat::sprite_assets::kMaxSide || height>cat::sprite_assets::kMaxSide ||
-                static_cast<std::uint64_t>(width)*height>cat::sprite_assets::kMaxImagePixels || bytes[24]!=8 || bytes[25]!=6)return false;
+                static_cast<std::uint64_t>(width)*height>cat::sprite_assets::kMaxImagePixels || bytes[24]!=8 || !EmbeddedSheetColorType(bytes[25]))return false;
         const auto memory=GlobalAlloc(GMEM_MOVEABLE,count);
         if(!memory)return false;
         const auto target=GlobalLock(memory);
