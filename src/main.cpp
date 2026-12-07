@@ -15,6 +15,7 @@
 #include <shlobj.h>
 #include <commdlg.h>
 #include <dwmapi.h>
+#include <wtsapi32.h>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -38,6 +39,7 @@
 #include "cat_random_zoomies.hpp"
 #include "cat_keyboard_play.hpp"
 #include "cat_frame_timer.hpp"
+#include "cat_auto_quiet.hpp"
 #include "cat_gait_transition.hpp"
 #include "cat_memory.hpp"
 #include "cat_memory_motion.hpp"
@@ -102,6 +104,8 @@ constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kShowExisting = WM_APP + 2;
 constexpr UINT_PTR kTickTimer = 1;
 constexpr UINT kFrameTick = WM_APP+0x39b;
+// GUID_CONSOLE_DISPLAY_STATE: 0 off, 1 on, 2 dimmed.
+constexpr GUID kConsoleDisplayState{0x6fe69556,0x704a,0x47a0,{0x8f,0x24,0xc2,0x8d,0x93,0x6f,0xda,0x47}};
 constexpr int kFeedHotkey = 1, kSnackHotkey = 2, kHideHotkey = 3;
 // Retired motion/toy IDs stay inert, including queued older WM_HOTKEYs.
 constexpr int kKeyboardHotkey=0x2601;
@@ -160,6 +164,17 @@ struct UpdateState {
     }
     ~UpdateState() { Stop(); }
 } updates;
+
+// Sheets are registered as RGBA (PNG colour type 6). Release builds embed
+// palette copies (type 3, with per-entry alpha) that decode to the same
+// 32-bit frames; see tools/compress_embedded_art.py.
+constexpr bool EmbeddedSheetColorType(BYTE type) {return type==6||type==3;}
+#ifdef YEOPJARI_EMBEDDED_ART
+#include "embedded_art.generated.hpp"
+inline const char* EmbeddedSheetSha256(int id,const char* registered) {return cat::embedded_art::EmbeddedSha256(id,registered);}
+#else
+inline const char* EmbeddedSheetSha256(int,const char* registered) {return registered;}
+#endif
 
 struct Surface {
     HDC dc = nullptr;
@@ -411,6 +426,11 @@ struct App {
     bool nutritionMainPreserved = false, nutritionBackupPreserved = false;
     bool saveErrorShown = false, restoredBackup = false;
     bool hidden = false, menuOpen = false, dragging = false, moved = false;
+    // Only the ordinary desktop run steps aside for full-screen apps; native
+    // captures and self-tests keep their deterministic visibility.
+    bool autoQuietEnabled = false, sessionLocked = false, displayOff = false;
+    cat::auto_quiet::State autoQuiet;
+    HPOWERNOTIFY displayNotify = nullptr;
     bool initialized = false, closing = false;
     HMONITOR monitor = nullptr;
     RECT work{};
@@ -1364,7 +1384,13 @@ bool PrepareConnectedJumpRaster(CareSpriteAtlas& sprite,unsigned coat) {
     } catch(const std::bad_alloc&) {return false;}
 }
 
-bool PrepareCareSpriteFrames(CareSpriteAtlas& sprite,Bitmap& atlas,std::size_t& residentPixels) {
+// Cream motion sheets were matted from green-screen video and keep a faint
+// green spill on their soft edges (no Cream drawing contains real green).
+// Neutralise it while copying frames; the registered source PNGs stay intact.
+bool CreamVideoSheet(const cat::sprite_assets::Descriptor& layout) {
+    return std::string_view(layout.sourcePath).find("assets/video-actions/cream-")==0;
+}
+bool PrepareCareSpriteFrames(CareSpriteAtlas& sprite,Bitmap& atlas,std::size_t& residentPixels,bool despill=false) {
     if(!sprite.layout || !cat::sprite_assets::Valid(*sprite.layout))return false;
     const auto& layout=*sprite.layout;
     if(atlas.GetWidth()!=layout.imageWidth || atlas.GetHeight()!=layout.imageHeight)return false;
@@ -1391,6 +1417,11 @@ bool PrepareCareSpriteFrames(CareSpriteAtlas& sprite,Bitmap& atlas,std::size_t& 
                 std::memcpy(target,row,r.width*4);
                 // Ignore only transparent background noise, never guess a color key.
                 for(int x=0;x<r.width;++x)if(target[x*4+3]<=16)std::memset(target+x*4,0,4);
+                // Premultiplied BGRA: clamping green to max(red, blue) keeps it <= alpha.
+                if(despill)for(int x=0;x<r.width;++x) {
+                    auto* px=target+x*4;const BYTE limit=std::max(px[0],px[2]);
+                    if(px[1]>limit)px[1]=limit;
+                }
             }
             prepared.frames[frame]=std::make_unique<Bitmap>(r.width,r.height,r.width*4,
                 PixelFormat32bppPARGB,reinterpret_cast<BYTE*>(pixels.data()));
@@ -1413,7 +1444,7 @@ bool DecodeCareBitmap(int resourceId,unsigned imageWidth,unsigned imageHeight,Ca
             std::memcmp(bytes,"\x89PNG\r\n\x1a\n",8)!=0||std::memcmp(bytes+12,"IHDR",4)!=0)return false;
     const auto big=[](const BYTE* p){return static_cast<std::uint32_t>(p[0])<<24|
         static_cast<std::uint32_t>(p[1])<<16|static_cast<std::uint32_t>(p[2])<<8|p[3];};
-    if(big(bytes+16)!=imageWidth||big(bytes+20)!=imageHeight||bytes[24]!=8||bytes[25]!=6)return false;
+    if(big(bytes+16)!=imageWidth||big(bytes+20)!=imageHeight||bytes[24]!=8||!EmbeddedSheetColorType(bytes[25]))return false;
     const auto memory=GlobalAlloc(GMEM_MOVEABLE,count);if(!memory)return false;
     const auto target=GlobalLock(memory);if(!target){GlobalFree(memory);return false;}
     std::memcpy(target,bytes,count);GlobalUnlock(memory);
@@ -1465,7 +1496,7 @@ std::unique_ptr<CareSpriteAtlas> LoadReviewCareSprite(const cat::sprite_assets::
             std::memcmp(bytes,"\x89PNG\r\n\x1a\n",8)!=0||std::memcmp(bytes+12,"IHDR",4)!=0)return {};
     const auto big=[](const BYTE* p){return static_cast<std::uint32_t>(p[0])<<24|
         static_cast<std::uint32_t>(p[1])<<16|static_cast<std::uint32_t>(p[2])<<8|p[3];};
-    if(big(bytes+16)!=layout.imageWidth||big(bytes+20)!=layout.imageHeight||bytes[24]!=8||bytes[25]!=6)return {};
+    if(big(bytes+16)!=layout.imageWidth||big(bytes+20)!=layout.imageHeight||bytes[24]!=8||!EmbeddedSheetColorType(bytes[25]))return {};
     const auto memory=GlobalAlloc(GMEM_MOVEABLE,count);if(!memory)return {};
     const auto target=GlobalLock(memory);if(!target){GlobalFree(memory);return {};}
     std::memcpy(target,bytes,count);GlobalUnlock(memory);
@@ -1474,7 +1505,7 @@ std::unique_ptr<CareSpriteAtlas> LoadReviewCareSprite(const cat::sprite_assets::
     source.image.reset(Bitmap::FromStream(source.stream,FALSE));
     if(!source.image||source.image->GetLastStatus()!=Ok)return {};
     auto sprite=std::make_unique<CareSpriteAtlas>();sprite->layout=&layout;
-    if(!PrepareCareSpriteFrames(*sprite,*source.image,residentPrefix))return {};
+    if(!PrepareCareSpriteFrames(*sprite,*source.image,residentPrefix,CreamVideoSheet(layout)))return {};
     const auto* appearance=cat::styled_assets::Find(static_cast<unsigned>(cat::Character::Tuxedo),
         layout.resourceId,cat::styled_assets::kStyledAtlases);
     CareSpriteAtlas authored;
@@ -1519,7 +1550,7 @@ bool LoadCareSprites() {
             static_cast<std::uint32_t>(p[1])<<16 | static_cast<std::uint32_t>(p[2])<<8 | p[3];};
         const auto width=big(bytes+16),height=big(bytes+20);
         if(width!=layout.imageWidth || height!=layout.imageHeight || width>cat::sprite_assets::kMaxSide || height>cat::sprite_assets::kMaxSide ||
-                static_cast<std::uint64_t>(width)*height>cat::sprite_assets::kMaxImagePixels || bytes[24]!=8 || bytes[25]!=6)return false;
+                static_cast<std::uint64_t>(width)*height>cat::sprite_assets::kMaxImagePixels || bytes[24]!=8 || !EmbeddedSheetColorType(bytes[25]))return false;
         const auto memory=GlobalAlloc(GMEM_MOVEABLE,count);
         if(!memory)return false;
         const auto target=GlobalLock(memory);
@@ -1539,7 +1570,7 @@ bool LoadCareSprites() {
         }
         for(const auto& member:cat::sprite_assets::kCareSprites)if(member.resourceId==layout.resourceId) {
             auto sprite=std::make_unique<CareSpriteAtlas>();sprite->layout=&member;
-            if(!PrepareCareSpriteFrames(*sprite,*decodedAtlas.image,careSpriteMemory.residentPixels))return false;
+            if(!PrepareCareSpriteFrames(*sprite,*decodedAtlas.image,careSpriteMemory.residentPixels,CreamVideoSheet(*sprite->layout)))return false;
             careSpriteMemory.residentFrames+=member.frameCount;
             // These pixels are independently authored RGBA. Decode once per
             // source, retain the shared program/registration, then discard PNG.
@@ -1599,7 +1630,7 @@ bool EnsureCareCoats(cat::Character primary,cat::Character secondary=cat::Charac
                     }
                     if(needed>cat::sprite_assets::kMaxResidentPixels-careSpriteMemory.residentPixels-
                             careSpriteMemory.tuxedoPixels||
-                            !PrepareCareSpriteFrames(*member,*source.image,careSpriteMemory.residentPixels))return false;
+                            !PrepareCareSpriteFrames(*member,*source.image,careSpriteMemory.residentPixels,CreamVideoSheet(*member->layout)))return false;
                 }
             }
             decoded.push_back(layout.resourceId);++careSpriteMemory.styledDecodedAtlases;
@@ -1885,9 +1916,10 @@ ULONGLONG PrimaryTakeoffMs(bool pounce=false) {
 void RefreshAnimationTimer() {
     if (!g.window) return;
     const auto ticks=g.frameEpoch?g.frameEpoch:GetTickCount64();
-    bool companionResting = true;
+    bool companionResting = true, companionAsleep = true;
     if (g.companionStore.enabled() && g.companionModel.Bound()) {
         const auto second = g.companionModel.View(ticks);
+        companionAsleep = second.motion == Motion::Sleep;
         companionResting = (second.motion == Motion::Sleep || second.motion == Motion::Idle || second.motion == Motion::Watch ||
             g.companionModel.HoldingFinalCarePose(ticks)) && second.physical.grounded &&
             std::abs(second.physical.velocityX) < .5 &&
@@ -1921,14 +1953,22 @@ void RefreshAnimationTimer() {
         (g.flyActive&&g.flySerial==g.motionSerial)||ticks<g.stopUntil||age<240||
         (g.motion==Motion::Sleep&&sleep&&age<cat::animation::ReferenceSleepIntroMs(&sleep->layout->program,
             sleep->layout->frameCount)+cat::care_presentation::Transition::DurationMs)||CarePresentationActive(ticks);
-    const UINT interval = g.hidden ? 250 : (g.menuOpen || g.dragging || (resting&&!idleActing&&!sourceActing&&!CursorNeedsFineCadence(ticks)) ? 40 : 16);
+    const bool quiet = resting&&!idleActing&&!sourceActing&&!CursorNeedsFineCadence(ticks);
+    // A settled sleeper is one held drawing plus a slowly rising "z" (about
+    // one pixel per 200 ms), so 10 FPS is visually identical and far cooler.
+    const bool deepSleep = quiet && g.motion == Motion::Sleep && companionAsleep && !g.menuOpen && !g.dragging &&
+        ticks >= g.bubbleUntil && !CatUpdateBubbleVisible();
+    const UINT interval = g.hidden ? 250 : deepSleep ? 100 : (g.menuOpen || g.dragging || quiet ? 40 : 16);
     const bool precise = interval == 16;
-    if (precise && !g.preciseTimer) g.preciseTimer = timeBeginPeriod(1) == TIMERR_NOERROR;
-    else if (!precise && g.preciseTimer) { timeEndPeriod(1); g.preciseTimer = false; }
     if(precise&&g.frameTimer.Enable(g.window,kFrameTick,interval)) {
+        // The high-resolution waitable timer needs no global timer period.
+        if (g.preciseTimer) { timeEndPeriod(1); g.preciseTimer = false; }
         KillTimer(g.window,kTickTimer);g.timerInterval=interval;return;
     }
     g.frameTimer.Disable();
+    // Only the ordinary Win32 timer fallback needs a 1 ms system period.
+    if (precise && !g.preciseTimer) g.preciseTimer = timeBeginPeriod(1) == TIMERR_NOERROR;
+    else if (!precise && g.preciseTimer) { timeEndPeriod(1); g.preciseTimer = false; }
     if (interval != g.timerInterval) {
         SetTimer(g.window, kTickTimer, interval, nullptr);
         g.timerInterval = interval;
@@ -2000,7 +2040,8 @@ void SetMotion(Motion motion, ULONGLONG duration,ULONGLONG actionTicks=0,bool co
         motion==Motion::Treat?Clip::Treat:motion==Motion::Punch||
         (motion==Motion::ToyPaw&&!g.toyDispatching&&!EnvironmentBusy()&&!g.companionReaction)?Clip::Punch:
         motion==Motion::Knead?Clip::Knead:motion==Motion::Stretch?Clip::Settle:
-        motion==Motion::TailChase?Clip::TailChase:motion==Motion::BellyRoll?Clip::Roll:Clip::None;
+        motion==Motion::TailChase?Clip::TailChase:motion==Motion::BellyRoll?Clip::Roll:
+        cat::animation::IdleGestureClip(motion);
     if(const auto* asset=LoadedCareSprite(clip,g.preferences.character);asset && asset->layout->program.stepCount)
         duration=std::max<ULONGLONG>(duration,cat::sprite_sequence::ProgramDuration(asset->layout->program));
     if(motion==Motion::Jump || motion==Motion::Pounce) {
@@ -2997,7 +3038,7 @@ void DrawStyledAnimation(Graphics& graphics, cat::animation::Pose pose, REAL cen
     const auto calm=[](Clip clip) {return clip==Clip::Groom||clip==Clip::Sleep||clip==Clip::Eat||
         clip==Clip::Treat||clip==Clip::Fish||clip==Clip::Knead||clip==Clip::ToyPlay||clip==Clip::FlyHunt||
         clip==Clip::Brake||clip==Clip::Slide||clip==Clip::Stumble||clip==Clip::Settle||
-        clip==Clip::TailChase||clip==Clip::Roll;};
+        clip==Clip::TailChase||clip==Clip::Roll||cat::animation::IsIdleGestureClip(clip);};
     const bool hasCalm=std::any_of(g.careSprites.begin(),g.careSprites.end(),[&](const auto& sprite) {
         return sprite->layout->character==cat::sprite_assets::AuthoredCharacter(static_cast<unsigned>(character))&&calm(sprite->layout->clip);
     });
@@ -3334,7 +3375,9 @@ cat::animation::Pose PrimaryDisplayedPose(ULONGLONG ticks,const cat::physics::Po
     const Motion displayed = g.runningJump.active&&g.jumpPending&&PrimaryVideoGroundArt()?g.motion:cat::motion::DisplayedMotion(g.motion,g.walkingMotion,
         physical.grounded,g.waitingForStop,WalkingVelocity(physical));
     auto pose = cat::animation::Evaluate(displayed, actionElapsed, ticks, g.facing, g.gait);
-    if(pose.spriteTimed && (displayed==Motion::Eat || displayed==Motion::Treat || displayed==Motion::Punch))
+    // A loaf rests for as long as the behaviour asked, then plays its exit.
+    if(pose.spriteTimed && (displayed==Motion::Eat || displayed==Motion::Treat || displayed==Motion::Punch ||
+            displayed==Motion::Loaf))
         pose.spriteOptions.durationMs=g.nextDecision>=g.motionStart?g.nextDecision-g.motionStart:0;
     const bool authoredSleep=LoadedCareSprite(cat::sprite_sequence::Clip::Sleep,g.preferences.character)!=nullptr;
     if(displayed==Motion::Sleep) pose=cat::animation::EvaluateSleep(g.sleepVariant,actionElapsed,ticks,g.facing,g.perch.active&&!authoredSleep);
@@ -3557,13 +3600,20 @@ void RenderFrame(ULONGLONG ticks,bool withPresentation,bool submitWindow=true) {
     if (updateBubble || (ticks < g.bubbleUntil && !g.bubble.empty())) {
         const auto* bubbleText=updateBubble?cat::update::kCatUpdateMessage:g.bubble.c_str();
         const bool twoLines = !updateBubble&&g.bubble.find(L'\n') != std::wstring::npos;
-        const REAL width = static_cast<REAL>((KeyboardPlayActive()?236:132) * g.dpiScale), height = static_cast<REAL>((twoLines ? 44 : 28) * g.dpiScale);
+        Font font(L"Malgun Gothic", static_cast<REAL>(11 * g.dpiScale), FontStyleRegular, UnitPixel);
+        // Grow the bubble to its text so longer lines are not cut off; the
+        // bubble keeps its bottom edge at the same height above the cat.
+        RectF measured{};
+        graphics.MeasureString(bubbleText, -1, &font, PointF(0, 0), &measured);
+        const REAL minimumWidth = static_cast<REAL>((KeyboardPlayActive()?236:132) * g.dpiScale);
+        const REAL maximumWidth = static_cast<REAL>(g.surface.width) - static_cast<REAL>(8 * g.dpiScale);
+        const REAL width = std::min(maximumWidth, std::max(minimumWidth, measured.Width + static_cast<REAL>(18 * g.dpiScale)));
+        const REAL height = std::max(static_cast<REAL>((twoLines ? 44 : 28) * g.dpiScale), measured.Height + static_cast<REAL>(10 * g.dpiScale));
         const REAL x = std::clamp(center-width/2,static_cast<REAL>(g.work.left-windowLeft),
-            static_cast<REAL>(g.work.right-windowLeft)-width), y = static_cast<REAL>(g.surface.height - bottomInset - (twoLines ? 172 : 156) * g.dpiScale);
+            static_cast<REAL>(g.work.right-windowLeft)-width), y = static_cast<REAL>(g.surface.height - bottomInset - 128 * g.dpiScale) - height;
         GraphicsPath bubble; RoundedRect(bubble, x, y, width, height, static_cast<REAL>(11 * g.dpiScale));
         SolidBrush fill(Color(239, 255, 250, 240)); Pen border(Color(210, 204, 181, 162), static_cast<REAL>(0.8 * g.dpiScale));
         graphics.FillPath(&fill, &bubble); graphics.DrawPath(&border, &bubble);
-        Font font(L"Malgun Gothic", static_cast<REAL>(11 * g.dpiScale), FontStyleRegular, UnitPixel);
         SolidBrush text(Color(255, 110, 85, 68)); StringFormat format;
         format.SetAlignment(StringAlignmentCenter); format.SetLineAlignment(StringAlignmentCenter);
         graphics.DrawString(bubbleText, -1, &font, RectF(x, y, width, height), &format, &text);
@@ -3594,7 +3644,11 @@ HICON CreateCatIcon() {
 void UpdateTrayTip() {
     const auto age = cat::Age(g.pet.bornUtc, UtcNow());
     std::wstring tip = std::wstring(cat::CharacterName(g.preferences.character)) + L" · 함께 " + std::to_wstring(age.days + 1) + L"일\n밥 Ctrl+Alt+F · 츄르 Ctrl+Alt+T";
-    wcsncpy(g.tray.szTip, tip.c_str(), ARRAYSIZE(g.tray.szTip) - 1);
+    // Maintenance runs every 1.5 s; only wake the shell when the text changes.
+    wchar_t next[ARRAYSIZE(g.tray.szTip)]{};
+    wcsncpy(next, tip.c_str(), ARRAYSIZE(next) - 1);
+    if (wcscmp(next, g.tray.szTip) == 0) return;
+    wcscpy(g.tray.szTip, next);
     g.tray.uFlags = NIF_TIP; Shell_NotifyIconW(NIM_MODIFY, &g.tray);
 }
 void AddTray() {
@@ -3701,13 +3755,49 @@ void MaybeAskForFood(ULONGLONG ticks) {
     Speak(requests[std::uniform_int_distribution<int>(0, 2)(g.random)], 4200);
     SavePet(false); // Persist the two-hour request cooldown across restarts.
 }
-void ToggleHidden() {
+void SetHidden(bool hidden) {
+    if (g.hidden == hidden) return;
     StopKeyboardPlay(false,true);
-    g.hidden = !g.hidden;
+    g.hidden = hidden;
     g.prank.Clear();
     if (g.hidden) { ShowWindow(g.window, SW_HIDE); if (g.toyWindow) ShowWindow(g.toyWindow, SW_HIDE); }
     else { g.foodRequestAfter = std::max(g.foodRequestAfter, GetTickCount64() + 30000); g.updateAnnounceAfter = std::max(g.updateAnnounceAfter, GetTickCount64() + 30000); KeepOnWorkArea(); Render(); ShowWindow(g.window, SW_SHOWNOACTIVATE); SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
     RefreshAnimationTimer();
+}
+// Every person-initiated hide/show (hotkey, menu, tray, second launch).
+void ToggleHidden() {
+    SetHidden(!g.hidden);
+    g.autoQuiet.PersonToggled(g.hidden);
+}
+// A full-screen window on the cat's monitor: video, game, slideshow. Ordinary
+// maximized windows keep the taskbar visible and never count.
+bool FullscreenAppOnCatMonitor() {
+    QUERY_USER_NOTIFICATION_STATE state{};
+    if (FAILED(SHQueryUserNotificationState(&state))) return false;
+    const bool exclusive = state == QUNS_RUNNING_D3D_FULL_SCREEN;
+    if (!exclusive && state != QUNS_BUSY && state != QUNS_PRESENTATION_MODE) return false;
+    const HWND foreground = GetForegroundWindow();
+    if (!foreground || !IsWindowVisible(foreground)) return exclusive;
+    DWORD process = 0; GetWindowThreadProcessId(foreground, &process);
+    if (process == GetCurrentProcessId()) return false;
+    wchar_t name[32]{}; GetClassNameW(foreground, name, ARRAYSIZE(name));
+    if (!wcscmp(name, L"Progman") || !wcscmp(name, L"WorkerW") || !wcscmp(name, L"Shell_TrayWnd")) return false;
+    MONITORINFO info{}; info.cbSize = sizeof(info);
+    if (!g.monitor || !GetMonitorInfoW(g.monitor, &info)) return exclusive;
+    RECT window{};
+    if (FAILED(DwmGetWindowAttribute(foreground, DWMWA_EXTENDED_FRAME_BOUNDS, &window, sizeof(window))) &&
+            !GetWindowRect(foreground, &window)) return exclusive;
+    return window.left <= info.rcMonitor.left && window.top <= info.rcMonitor.top &&
+        window.right >= info.rcMonitor.right && window.bottom >= info.rcMonitor.bottom;
+}
+void UpdateAutoQuiet() {
+    if (!g.autoQuietEnabled || !g.initialized || g.closing) return;
+    cat::auto_quiet::Signals signals;
+    signals.locked = g.sessionLocked; signals.displayOff = g.displayOff;
+    signals.fullscreen = !signals.locked && !signals.displayOff && FullscreenAppOnCatMonitor();
+    const auto action = g.autoQuiet.Update(signals, g.hidden, g.menuOpen || g.dragging || updates.applying);
+    if (action == cat::auto_quiet::Action::Hide) SetHidden(true);
+    else if (action == cat::auto_quiet::Action::Show) SetHidden(false);
 }
 const wchar_t* PrimaryPersonalityLabel() {
     if (g.life.enabled() && g.life.state.temperament != cat::life::Temperament::Legacy)
@@ -3729,7 +3819,8 @@ void SelectCharacter(cat::Character character) {
     if (!cat::IsValid(character)) return;
     if (character == g.preferences.character && !g.preferencesInvalid && !g.preferencesRecovered) return;
     const cat::Preferences selected{character, g.preferences.outfit};
-    const auto secondary=g.companionStore.enabled()?g.companionStore.state.preferences.character:cat::Character::Cream;
+    // Without a companion only the chosen coat stays decoded (~138 MB each).
+    const auto secondary=g.companionStore.enabled()?g.companionStore.state.preferences.character:character;
     if(!EnsureCareCoats(character,secondary))return;
     if (!SavePreferences(selected)) {EnsureCareCoats(g.preferences.character,secondary);return;}
     g.preferences = selected;
@@ -4931,7 +5022,8 @@ void DecideMotion() {
         selected==Motion::Zoomies?RegisteredRunSpeed(plan.speed):plan.speed) * g.dpiScale;
     SetMotion(selected, plan.durationMs);
     if (selected == Motion::Sneeze) {
-        Speak(L"에취!", 1200);
+        // The filmed sneeze winds up for about 1.3 seconds before it lands.
+        Speak(L"에취!", LoadedCareSprite(cat::sprite_sequence::Clip::Sneeze,g.preferences.character)?1900:1200);
     }
 }
 bool ContinueMemorySequence() {
@@ -5052,7 +5144,9 @@ cat::life::EventContext LifeEventContext(ULONGLONG ticks, bool decisionBoundary 
     if(g.motion==Motion::Punch && elapsed>=650 && requiredHits &&
             g.punchHits>=static_cast<int>(requiredHits) && g.prank.Active()) context.trigger=cat::life::Trigger::Punch;
     else if(g.motion==Motion::TailChase && elapsed>=1600) context.trigger=cat::life::Trigger::TailChase;
-    else if(g.motion==Motion::Sneeze && elapsed>=1200) context.trigger=cat::life::Trigger::Sneeze;
+    else if(g.motion==Motion::Sneeze && elapsed>=
+            (LoadedCareSprite(cat::sprite_sequence::Clip::Sneeze,g.preferences.character)?1700u:1200u))
+        context.trigger=cat::life::Trigger::Sneeze; // Only after the filmed sneeze has landed.
     const auto physical=g.physics.CurrentPose();
     const auto [low,high]=MovementBoundsLogical();
     context.edgeDistanceLogical=std::max(0.0,std::min(physical.x-low,high-physical.x));
@@ -5638,7 +5732,7 @@ void Tick() {
     UpdateKeyboardPlay(ticks,elapsed);
     g.prank.Tick(ticks);
     if (ticks >= g.nextMaintenance) {
-        KeepOnWorkArea(); SyncNutrition(UtcNow()); UpdateTrayTip(); g.nextMaintenance = ticks + 1500;
+        KeepOnWorkArea(); SyncNutrition(UtcNow()); UpdateTrayTip(); UpdateAutoQuiet(); g.nextMaintenance = ticks + 1500;
         if (!g.hidden) SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
     auditStep(0);
@@ -5745,6 +5839,20 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     }
     case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: if (g.initialized) { g.prank.Clear(); KeepOnWorkArea(); Render(); } return 0;
     case WM_DPICHANGED: if (g.initialized) { g.prank.Clear(); KeepOnWorkArea(); Render(); } return 0;
+    case WM_WTSSESSION_CHANGE:
+        if (wParam == WTS_SESSION_LOCK || wParam == WTS_SESSION_UNLOCK) {
+            g.sessionLocked = wParam == WTS_SESSION_LOCK; UpdateAutoQuiet();
+        }
+        return 0;
+    case WM_POWERBROADCAST:
+        if (wParam == PBT_POWERSETTINGCHANGE && lParam) {
+            const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lParam);
+            if (setting->PowerSetting == kConsoleDisplayState && setting->DataLength >= sizeof(DWORD)) {
+                DWORD value = 1; std::memcpy(&value, setting->Data, sizeof(value));
+                g.displayOff = value == 0; UpdateAutoQuiet();
+            }
+        }
+        return TRUE;
     case WM_QUERYENDSESSION: SavePet(false); return TRUE;
     case WM_ENDSESSION: if (wParam) { SavePet(false); } return 0;
     case WM_CLOSE: if (!g.closing) { StopKeyboardPlay(false,false);g.closing = true; updates.cancel.store(true); SavePet(false); DestroyWindow(window); } return 0;
@@ -5756,6 +5864,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         KillTimer(window, kTickTimer); UnregisterHotKey(window, kFeedHotkey); UnregisterHotKey(window, kSnackHotkey); UnregisterHotKey(window, kHideHotkey);
         UnregisterHotKey(window,kKeyboardHotkey);
         if (g.tray.hWnd) Shell_NotifyIconW(NIM_DELETE, &g.tray);
+        if (g.autoQuietEnabled) WTSUnRegisterSessionNotification(window);
+        if (g.displayNotify) { UnregisterPowerSettingNotification(g.displayNotify); g.displayNotify = nullptr; }
         PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(window, message, wParam, lParam);
@@ -6711,7 +6821,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     GdiplusStartupInput startup;
     if (GdiplusStartup(&g.gdiplusToken, &startup, nullptr) != Ok || !LoadAtlas() ||
             !EnsureCareCoats(g.preferences.character,g.companionStore.enabled()?
-                g.companionStore.state.preferences.character:cat::Character::Cream)) {
+                g.companionStore.state.preferences.character:g.preferences.character)) {
         MessageBoxW(nullptr, L"고양이 그림을 불러오지 못했어요. 실행 파일을 다시 받아 주세요. 성장 기록은 그대로 남아 있어요.", kTitle, 0);
         ReleaseAtlases();
         if (g.gdiplusToken) GdiplusShutdown(g.gdiplusToken);
@@ -6726,6 +6836,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
         ReleaseMutex(g.instanceMutex); CloseHandle(g.instanceMutex); if (SUCCEEDED(com)) CoUninitialize(); return 3;
     }
     g.prank.Initialize(instance);
+    g.autoQuietEnabled = true;
+    WTSRegisterSessionNotification(g.window, NOTIFY_FOR_THIS_SESSION);
+    g.displayNotify = RegisterPowerSettingNotification(g.window, &kConsoleDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE);
     POINT cursor{}; GetCursorPos(&cursor); g.monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY); KeepOnWorkArea(true);
     g.trayIcon = CreateCatIcon(); AddTray();
     const UINT modifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;

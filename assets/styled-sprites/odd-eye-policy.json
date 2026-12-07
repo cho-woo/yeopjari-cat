@@ -390,9 +390,81 @@
       "iris_mask_sha256": "2922baeba8dac03913a101ce01fdf2fa1ba629dfe43782fa16a5e20e88148800",
       "alpha_exact": true,
       "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 442,
+      "base_source": "assets/video-actions/cream-yawn.png",
+      "source": "c10-r442.png",
+      "input_sha256": "1dace390a43f1da7ca2792123a29479eabf1024b1c358a959563a6fafb505ad3",
+      "output_sha256": "036dec82495a747b609b4a40a42f5f8771a8cbc10451d80364635a218ab89168",
+      "source_alpha_sha256": "42d799d3a1ec5453ad3b42a1101a0fe7490d4e357641df71b970c9481d17dfe8",
+      "iris_mask": "odd-eye-masks/c10-r442.png",
+      "iris_mask_sha256": "95d5a70584b185d564f0d15c48303bfd2390740676f1a112de584f1117d7867e",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 443,
+      "base_source": "assets/video-actions/cream-ear-flick.png",
+      "source": "c10-r443.png",
+      "input_sha256": "13b88d50dfd9d0b7504759c8d274738d09e5e25d900ff4f5be59b7a85c09cfa3",
+      "output_sha256": "b6899cf59fc2c37ac80f588c2641331e259e7f3dcd851702068d5db0c71d1f8f",
+      "source_alpha_sha256": "9b547abfff5054b8c06cc09792ff5be40bdd72264ea694f844f00a5aaefaf05d",
+      "iris_mask": "odd-eye-masks/c10-r443.png",
+      "iris_mask_sha256": "937e2b9717095d28cee3de330370a83ac622665c3ce55e46bae87c3c31f37f76",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 444,
+      "base_source": "assets/video-actions/cream-greet.png",
+      "source": "c10-r444.png",
+      "input_sha256": "025d7d66ca6908deecd45e07cc96416781c7d974a461989ba99d35c612245186",
+      "output_sha256": "636e44492185aa6abda27cc7a931a8bde06635b85dad89a1567d1cbaee4394a1",
+      "source_alpha_sha256": "7bda1240acd6c54588ea920690153463952affe606445ce475010aebaf012ac8",
+      "iris_mask": "odd-eye-masks/c10-r444.png",
+      "iris_mask_sha256": "48ee90eff74ef5c2a75df04d8f3b04e0063b26219fd0165fd3d62aa4831ab768",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 445,
+      "base_source": "assets/video-actions/cream-loaf.png",
+      "source": "c10-r445.png",
+      "input_sha256": "1546b6a524649659dfbd73bf2d1ed94dc95e22aba87385c44b1b4af66742cb76",
+      "output_sha256": "654a2f8e1722b034cc5adf07994360ce414c37382ea0f7aca906d97d63fa7b8a",
+      "source_alpha_sha256": "68da373ff323376ec3167f64385dcc15fa56d1485cbae57051efbb42dd35e9ef",
+      "iris_mask": "odd-eye-masks/c10-r445.png",
+      "iris_mask_sha256": "b10e38d4a400372dbf8657fe3bf14cf65ecddc3418d405f5bea35a01597f3ce5",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 446,
+      "base_source": "assets/video-actions/cream-sneeze.png",
+      "source": "c10-r446.png",
+      "input_sha256": "c56a8580ebfdddf776c5bff3b359d3d70f939f677aa59aa27b354a474c8a1aa2",
+      "output_sha256": "91929fdff958afdc876245805156b85643fc29081cb45ed90037e24f53ba08c7",
+      "source_alpha_sha256": "2ffdb56d9f318116ad192fcb4f971c7fb008b5eb6285ee290162e1e8880d773c",
+      "iris_mask": "odd-eye-masks/c10-r446.png",
+      "iris_mask_sha256": "2fdcea11c3192238bf13faeb7f3224af96f27f90734bbbc46e7aa91a1fa7b795",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 447,
+      "base_source": "assets/video-actions/cream-sniff.png",
+      "source": "c10-r447.png",
+      "input_sha256": "895fb49895c7cc316865ac6a14bbe27c322b6425c5fbaff14334e08e34966da1",
+      "output_sha256": "859a05c6c59ad27c8c19825378bdfad5688e931923e1a4f73b9b46ff5a699e5b",
+      "source_alpha_sha256": "46515e83d0471c70b6902b22be3f3e024b50a118e667a5dc5c3519fff68fdbfb",
+      "iris_mask": "odd-eye-masks/c10-r447.png",
+      "iris_mask_sha256": "ff4f5380ed4df8e79766f7abde1ca6027abde665fe8d0332ca2026b56a806de8",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
     }
   ],
   "tool_sha256": "38aff80a6a8fe818168305d47c6f697ab0d9af7892119f3e5ab903e5c41c86c4",
   "additional_authoring_tool": "tools/pack_video_actions.py",
-  "additional_authoring_tool_sha256": "f6019b60a0e3f68a26658954eb8b65fea83f17d3efee3a19440893700f9a5549"
+  "additional_authoring_tool_sha256": "700d2c629b7fd62e0ba0494c12224e87971be2a1eaac6e14b6bcd2b4891e2dc3"
 }

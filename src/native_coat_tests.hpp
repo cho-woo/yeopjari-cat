@@ -11,6 +11,7 @@ struct Resource {
         const auto loaded=LoadResource(g.instance,resource);
         const auto count=SizeofResource(g.instance,resource);
         const auto* bytes=static_cast<const BYTE*>(LockResource(loaded));
+        expectedHash=EmbeddedSheetSha256(id,expectedHash);
         if(!bytes||!count||count>cat::sprite_assets::kMaxImageBytes||!expectedHash)return false;
         BCRYPT_ALG_HANDLE algorithm=nullptr;BCRYPT_HASH_HANDLE hash=nullptr;
         if(BCryptOpenAlgorithmProvider(&algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0)return false;
