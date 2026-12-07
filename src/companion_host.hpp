@@ -206,9 +206,10 @@ void ToggleCompanion() {
     }
     const bool adopting = g.companionStore.outcome == cat::companion::Outcome::Missing;
     const bool previous = g.companionStore.available() && g.companionStore.state.enabled;
-    const auto previousCoat=previous?g.companionStore.state.preferences.character:cat::Character::Cream;
+    // A hidden companion keeps no decoded coat of its own.
+    const auto previousCoat=previous?g.companionStore.state.preferences.character:g.preferences.character;
     const auto nextCoat=(adopting||!previous)?
-        (adopting?cat::companion::State{}.preferences.character:g.companionStore.state.preferences.character):cat::Character::Cream;
+        (adopting?cat::companion::State{}.preferences.character:g.companionStore.state.preferences.character):g.preferences.character;
     if(!EnsureCareCoats(g.preferences.character,nextCoat))return;
     if (adopting) {
         if (!g.companionStore.Adopt(UtcNow())) {EnsureCareCoats(g.preferences.character,previousCoat);return;}
