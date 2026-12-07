@@ -1373,7 +1373,13 @@ bool PrepareConnectedJumpRaster(CareSpriteAtlas& sprite,unsigned coat) {
     } catch(const std::bad_alloc&) {return false;}
 }
 
-bool PrepareCareSpriteFrames(CareSpriteAtlas& sprite,Bitmap& atlas,std::size_t& residentPixels) {
+// Cream motion sheets were matted from green-screen video and keep a faint
+// green spill on their soft edges (no Cream drawing contains real green).
+// Neutralise it while copying frames; the registered source PNGs stay intact.
+bool CreamVideoSheet(const cat::sprite_assets::Descriptor& layout) {
+    return std::string_view(layout.sourcePath).find("assets/video-actions/cream-")==0;
+}
+bool PrepareCareSpriteFrames(CareSpriteAtlas& sprite,Bitmap& atlas,std::size_t& residentPixels,bool despill=false) {
     if(!sprite.layout || !cat::sprite_assets::Valid(*sprite.layout))return false;
     const auto& layout=*sprite.layout;
     if(atlas.GetWidth()!=layout.imageWidth || atlas.GetHeight()!=layout.imageHeight)return false;
@@ -1400,6 +1406,11 @@ bool PrepareCareSpriteFrames(CareSpriteAtlas& sprite,Bitmap& atlas,std::size_t& 
                 std::memcpy(target,row,r.width*4);
                 // Ignore only transparent background noise, never guess a color key.
                 for(int x=0;x<r.width;++x)if(target[x*4+3]<=16)std::memset(target+x*4,0,4);
+                // Premultiplied BGRA: clamping green to max(red, blue) keeps it <= alpha.
+                if(despill)for(int x=0;x<r.width;++x) {
+                    auto* px=target+x*4;const BYTE limit=std::max(px[0],px[2]);
+                    if(px[1]>limit)px[1]=limit;
+                }
             }
             prepared.frames[frame]=std::make_unique<Bitmap>(r.width,r.height,r.width*4,
                 PixelFormat32bppPARGB,reinterpret_cast<BYTE*>(pixels.data()));
@@ -1483,7 +1494,7 @@ std::unique_ptr<CareSpriteAtlas> LoadReviewCareSprite(const cat::sprite_assets::
     source.image.reset(Bitmap::FromStream(source.stream,FALSE));
     if(!source.image||source.image->GetLastStatus()!=Ok)return {};
     auto sprite=std::make_unique<CareSpriteAtlas>();sprite->layout=&layout;
-    if(!PrepareCareSpriteFrames(*sprite,*source.image,residentPrefix))return {};
+    if(!PrepareCareSpriteFrames(*sprite,*source.image,residentPrefix,CreamVideoSheet(layout)))return {};
     const auto* appearance=cat::styled_assets::Find(static_cast<unsigned>(cat::Character::Tuxedo),
         layout.resourceId,cat::styled_assets::kStyledAtlases);
     CareSpriteAtlas authored;
@@ -1548,7 +1559,7 @@ bool LoadCareSprites() {
         }
         for(const auto& member:cat::sprite_assets::kCareSprites)if(member.resourceId==layout.resourceId) {
             auto sprite=std::make_unique<CareSpriteAtlas>();sprite->layout=&member;
-            if(!PrepareCareSpriteFrames(*sprite,*decodedAtlas.image,careSpriteMemory.residentPixels))return false;
+            if(!PrepareCareSpriteFrames(*sprite,*decodedAtlas.image,careSpriteMemory.residentPixels,CreamVideoSheet(*sprite->layout)))return false;
             careSpriteMemory.residentFrames+=member.frameCount;
             // These pixels are independently authored RGBA. Decode once per
             // source, retain the shared program/registration, then discard PNG.
@@ -1608,7 +1619,7 @@ bool EnsureCareCoats(cat::Character primary,cat::Character secondary=cat::Charac
                     }
                     if(needed>cat::sprite_assets::kMaxResidentPixels-careSpriteMemory.residentPixels-
                             careSpriteMemory.tuxedoPixels||
-                            !PrepareCareSpriteFrames(*member,*source.image,careSpriteMemory.residentPixels))return false;
+                            !PrepareCareSpriteFrames(*member,*source.image,careSpriteMemory.residentPixels,CreamVideoSheet(*member->layout)))return false;
                 }
             }
             decoded.push_back(layout.resourceId);++careSpriteMemory.styledDecodedAtlases;
