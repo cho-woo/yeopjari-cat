@@ -1,0 +1,47 @@
+name: Compare CPU and memory against the released app
+on:
+  push:
+    branches: [claude/project-thread-03h1yj]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/setup.sh > /tmp/setup.log 2>&1 || (tail -50 /tmp/setup.log; exit 1)
+      - run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-exe
+          path: release/YeopjariCat.exe
+          if-no-files-found: error
+  benchmark:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-exe
+          path: candidate
+      - name: Measure the released v2.0.43 and this build on the same runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path baseline | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cho-woo/yeopjari-cat/releases/download/v2.0.43/YeopjariCat-2.0.43.exe' -OutFile baseline/YeopjariCat-2.0.43.exe
+          $old = (Resolve-Path 'baseline/YeopjariCat-2.0.43.exe').Path
+          $new = (Resolve-Path 'candidate/YeopjariCat.exe').Path
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/benchmark_windows.ps1 -ValidateOnly
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/benchmark_windows.ps1 -OldExe $old -NewExe $new -OutputDirectory native-benchmark -DisposableProfile
+          Get-ChildItem native-benchmark -Filter *.json | ForEach-Object { Write-Host $_.Name; Get-Content $_.FullName -Raw }
+          if (Test-Path native-benchmark/failed-result.json) { Get-Content native-benchmark/failed-result.json -Raw }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-benchmark
+          path: native-benchmark
