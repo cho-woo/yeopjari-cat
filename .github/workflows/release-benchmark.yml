@@ -1,7 +1,6 @@
 name: Compare CPU and memory against the released app
+# Run by hand (Actions > Run workflow) on any branch to compare it with the release.
 on:
-  push:
-    branches: [claude/project-thread-03h1yj]
   workflow_dispatch:
 permissions:
   contents: read
