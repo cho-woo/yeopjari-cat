@@ -44,6 +44,7 @@ int NativePostureRenderTest(std::string& context) {
         // The filmed loaf joins through the care presentation. This posture
         // transition serves the joint fallback of a coat without that film.
         loaf.spriteClip=cat::sprite_sequence::Clip::None;loaf.spriteTimed=false;
+        idle.spriteClip=cat::sprite_sequence::Clip::None;idle.spriteTimed=false;
         for(int o=0;o<cat::kOutfitCount;++o) {
             const auto outfit=static_cast<cat::Outfit>(o);
             context="posture c="+std::to_string(c)+" facing="+std::to_string(facing)+" outfit="+std::to_string(o);

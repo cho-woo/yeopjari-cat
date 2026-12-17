@@ -1,9 +1,13 @@
 {
   "schema": 1,
   "method": "dropshot_video_extraction",
-  "manifest_sha256": "5b5f08620ef60c3a3442d0fd3cdacc2808f4bb66404ad32b447e815efeb49829",
+  "manifest_sha256": "2de1f20930253f9b2a0b955b097344dd8ad6c7f17013408c67f9b1f1ca0e3762",
   "precomputed_only": true,
   "files": [
+    {
+      "path": "cream-balance.png",
+      "sha256": "269e92237299e424e27b69f94ea29f8d8e6e0aa8b3261ef9986391145dbbcd25"
+    },
     {
       "path": "cream-ball.png",
       "sha256": "e640929f9d2388701fa4989655dd94c18353b679530b3357e4d42e8a845c6145"
@@ -45,6 +49,10 @@
       "sha256": "f350b98189e96e9070ae7b70a28df333501739a21324d65cacac9311724dcbe7"
     },
     {
+      "path": "cream-idle-breathe.png",
+      "sha256": "267915f417f4d391c8a008592fed36817783e05ba74fb510a75f81851fe4cd7f"
+    },
+    {
       "path": "cream-jump.png",
       "sha256": "e26f894717217e14340a673b74f1b01f96001859181a851edfa57b554020edc5"
     },
@@ -55,6 +63,18 @@
     {
       "path": "cream-loaf.png",
       "sha256": "1546b6a524649659dfbd73bf2d1ed94dc95e22aba87385c44b1b4af66742cb76"
+    },
+    {
+      "path": "cream-look-down.png",
+      "sha256": "15ada9effff5cd8bd99740f96637ea0f6ad26a858c1e055c62e8b716c36efa31"
+    },
+    {
+      "path": "cream-peek.png",
+      "sha256": "6768a68fc6128811b707231202230344155b3b7c90ae2be2a060a09f0460a3ce"
+    },
+    {
+      "path": "cream-pride.png",
+      "sha256": "e19901453d22e4b395693aa6ebd4febf9cd5c3a3bedb0b542ae124088324ac2a"
     },
     {
       "path": "cream-punch.png",
@@ -77,6 +97,10 @@
       "sha256": "68c29603774adfa0016952bacea46e90e22e79edfff21dffcf266ffa0df7c579"
     },
     {
+      "path": "cream-sleep-talk.png",
+      "sha256": "289a80b6e35e3be5ff2ae0534b858bb7dd6d99f1f1f32c4a7a9cd490343c2869"
+    },
+    {
       "path": "cream-sleep.png",
       "sha256": "8ffb937c59ed1abda2314191980b17b156ea7ab8b23a153a7e23fb390184a84b"
     },
@@ -91,6 +115,10 @@
     {
       "path": "cream-sniff.png",
       "sha256": "895fb49895c7cc316865ac6a14bbe27c322b6425c5fbaff14334e08e34966da1"
+    },
+    {
+      "path": "cream-startled.png",
+      "sha256": "81efc7cf228a603dcfde0e02eb7e327306fdab68e665308a0e31b80226a2a50e"
     },
     {
       "path": "cream-stumble.png",
@@ -111,6 +139,10 @@
     {
       "path": "cream-walk.png",
       "sha256": "ee0cc0ec4d3e548ec089cb5df678f508f048ed0e7f194c800b17ff3c6e3164de"
+    },
+    {
+      "path": "cream-watch.png",
+      "sha256": "4785946981f162820d15e4f5ffa6d6fe00abe11f9eedd6f864fbd02de4e9bcc3"
     },
     {
       "path": "cream-yawn.png",
@@ -198,7 +230,7 @@
     },
     {
       "path": "identity-v29.json",
-      "sha256": "af391c915888907fbe90f0f4d74138e6d84fd748be1586bc512c0449cbd52aa3"
+      "sha256": "c9821b4ca513eaacb6279bbed5fb8d23b04c2b4bc6af01ee50762527e8037d42"
     },
     {
       "path": "motion-timing.json",
@@ -310,7 +342,7 @@
     },
     {
       "path": "registration.json",
-      "sha256": "822a21dfca1ffc2a27e160fe14a9fe707b0a2cc2d945ba5ebe4e40c51fae4ef7"
+      "sha256": "ef51228bf4f4d9aa0ba4ed6bdf8945392128a6634d0a637bf1df21028250489c"
     },
     {
       "path": "runtime/ball-v40/cream-pounce.mp4",
@@ -539,6 +571,10 @@
     {
       "path": "selected/idle-v41/generations.json",
       "sha256": "41915a9416bb82aa752f88f37d71032f1280c91380da417021eaf38ce63e13cd"
+    },
+    {
+      "path": "selected/idle-v42/generations.json",
+      "sha256": "af26f6e64c6e12b0294dd1a3207b5fbaee1a834048b600a7ba964a541dc94780"
     },
     {
       "path": "selected/jump-v35/cream-source-000.png",
@@ -989,6 +1025,66 @@
       "sha256": "194c8c8b5e6c1e19911f502f48844e127f21bdeffc41f0d7c456ed008dab75f1"
     },
     {
+      "path": "sources/idle-v42/cream-balance.mp4",
+      "sha256": "57545458932665aa0c86db6cd4505f726ebb65b103a51c914c1f78c4039bffce"
+    },
+    {
+      "path": "sources/idle-v42/cream-idle-breathe.mp4",
+      "sha256": "5a0feb4504753218930720a0d645f578d1219c88627acbe5b93bbc1820bccf6e"
+    },
+    {
+      "path": "sources/idle-v42/cream-look-down.mp4",
+      "sha256": "ffc5da365dce7c29cc6dfeda2f199aef869883fa316e0a177fd168be56e6a976"
+    },
+    {
+      "path": "sources/idle-v42/cream-peek.mp4",
+      "sha256": "74dd530f36f22f574d9d16fbc2eea64a6d165cb064bef63914f47de60da594f0"
+    },
+    {
+      "path": "sources/idle-v42/cream-pride.mp4",
+      "sha256": "fd098156e5e2fd5c84804ced63970734a6534123c52b1796f2949096cae82bbe"
+    },
+    {
+      "path": "sources/idle-v42/cream-sleep-talk.mp4",
+      "sha256": "f44dfa400b6f484cae46c7d670b3a56f95bc5886aa4f39a8a68c2c4468400ef1"
+    },
+    {
+      "path": "sources/idle-v42/cream-watch.mp4",
+      "sha256": "f54ce17d6d59d152237f3431e6164c8947a9b34923a6642d0cbe29e222f9d1a2"
+    },
+    {
+      "path": "sources/idle-v42/rejected/cream-watch-rejected-bee.mp4",
+      "sha256": "1fab46d302ae458ae6c62214256961a74b98c3511a7f6cea166bb955194c4768"
+    },
+    {
+      "path": "sources/idle-v42/tuxedo-balance.mp4",
+      "sha256": "83b3d2dc6c6fe9ef9b4b8956e856c0c9c9f65dcbe89ea737a9930134a077bf4e"
+    },
+    {
+      "path": "sources/idle-v42/tuxedo-idle-breathe.mp4",
+      "sha256": "1602d30e469518d9bc30134e0a2d7e5b2165d56e225b668f6d6c31451a9ff5e0"
+    },
+    {
+      "path": "sources/idle-v42/tuxedo-look-down.mp4",
+      "sha256": "af32ba7542436dadb0a8f65b1ed93401090d9dd50dfa6d2c51297d87ecd04c60"
+    },
+    {
+      "path": "sources/idle-v42/tuxedo-peek.mp4",
+      "sha256": "e08036a76137c5f70ba5fdf368ae82402d47068db25cd7f23219adba1dac3bc5"
+    },
+    {
+      "path": "sources/idle-v42/tuxedo-pride.mp4",
+      "sha256": "f3bc62dc8c50e7a8d829fe39cff8ef4115db9ccc40a03f0998f2f0f48732dc34"
+    },
+    {
+      "path": "sources/idle-v42/tuxedo-sleep-talk.mp4",
+      "sha256": "8af8cbde2862dc407a07a5dc67dc849bf53a9d6d77c7f27cff832a88e1a70daa"
+    },
+    {
+      "path": "sources/idle-v42/tuxedo-watch.mp4",
+      "sha256": "b0e850eb053da79f103f890737ca5ff37425717ce29b366fc936531574a7033a"
+    },
+    {
       "path": "sources/jump-v35/cream-jump-recovery.mp4",
       "sha256": "3c3d63f4a1d625331ac0fa386b41de4a748108af0082dd55ae7328db3fb1a9a2"
     },
@@ -1289,6 +1385,10 @@
       "sha256": "da4829f1db033490ccc60f0a04fe569d776b78e652b1d2539453e15a763bc302"
     },
     {
+      "path": "tuxedo-balance.png",
+      "sha256": "330197629df2af5ce34dba103b6d662131c5974f43f8513da60048646a73e0f6"
+    },
+    {
       "path": "tuxedo-ball.png",
       "sha256": "b7717dbdd9bcc4dc19fe482dc11eae32f08d9392458b84313942b0253e7059a1"
     },
@@ -1329,6 +1429,10 @@
       "sha256": "146c93e9e1a446afef912a24b27b5e33762e844b19bd03b129f56f66fad6256e"
     },
     {
+      "path": "tuxedo-idle-breathe.png",
+      "sha256": "fd95c2412dff580c9823e17de9022445ce35821fd6a96fe537ba46f3d866a79f"
+    },
+    {
       "path": "tuxedo-jump.png",
       "sha256": "f9203a7c11fb3bfba85864a394e155f0c8248b46216fbbf959412fe382d89bf2"
     },
@@ -1339,6 +1443,18 @@
     {
       "path": "tuxedo-loaf.png",
       "sha256": "859de28af023ce6b2df1c5ba319bbf922390e585a7c07e0b03f1c7ff06337b9e"
+    },
+    {
+      "path": "tuxedo-look-down.png",
+      "sha256": "8a3685363244f02aa0d583cc2ddd78130fa235021cd8cc9518dfa935edc378b8"
+    },
+    {
+      "path": "tuxedo-peek.png",
+      "sha256": "be1de00a3a8a8dfda926f0b7dd0318cc77e376acecd50a1075d6a731c3891eed"
+    },
+    {
+      "path": "tuxedo-pride.png",
+      "sha256": "667a1c70b0ba0c0a46903c42cb5f890ab3ad85cae679197543ea72ba0e8da106"
     },
     {
       "path": "tuxedo-punch.png",
@@ -1361,6 +1477,10 @@
       "sha256": "02fc929369e512cb7a8d9a46b26e10d90086579e1d6c1177c12879e9c167f397"
     },
     {
+      "path": "tuxedo-sleep-talk.png",
+      "sha256": "2261657950d13cfa834dc08afb5c73dc9ea55abde17040aae6d5ed68e9c0c0a0"
+    },
+    {
       "path": "tuxedo-sleep.png",
       "sha256": "4a6c17e7c41a053d93dd0b75785d93140bd455e87435866ef4ce0f1a2b006585"
     },
@@ -1375,6 +1495,10 @@
     {
       "path": "tuxedo-sniff.png",
       "sha256": "3deafc5b9ae5a2537b5f6fb0a8b22f5d3c7a60941403c133d48dc7658f1a8bae"
+    },
+    {
+      "path": "tuxedo-startled.png",
+      "sha256": "6c009d9a689651efc7a2af4a3ffa75f2c997751e1af4795a2682e3675df6b629"
     },
     {
       "path": "tuxedo-stumble.png",
@@ -1395,6 +1519,10 @@
     {
       "path": "tuxedo-walk.png",
       "sha256": "341ca8a95a5e9f66a5a9222d16885b2a89d3fa797bbb9459d857f4cbd1151800"
+    },
+    {
+      "path": "tuxedo-watch.png",
+      "sha256": "3229cbdd298f2d3bac8ad020bf65c4dd32759dd8cd352dc1056f290361211dda"
     },
     {
       "path": "tuxedo-yawn.png",
