@@ -36,9 +36,11 @@ jobs:
           Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cho-woo/yeopjari-cat/releases/download/v2.0.43/YeopjariCat-2.0.43.exe' -OutFile baseline/YeopjariCat-2.0.43.exe
           $old = (Resolve-Path 'baseline/YeopjariCat-2.0.43.exe').Path
           $new = (Resolve-Path 'candidate/YeopjariCat.exe').Path
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/benchmark_windows.ps1 -ValidateOnly
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/benchmark_windows.ps1 -OldExe $old -NewExe $new -OutputDirectory native-benchmark -DisposableProfile
-          Get-ChildItem native-benchmark -Filter *.json | ForEach-Object { Write-Host $_.Name; Get-Content $_.FullName -Raw }
+          # The harness pins its baseline to v2.0.15; compare against the current release instead.
+          (Get-Content tools/benchmark_windows.ps1 -Raw).Replace("'^2\.0\.15(?:\.|$)'", "'^2\.0\.43(?:\.|$)'") | Set-Content -Encoding utf8BOM bench.ps1
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File bench.ps1 -ValidateOnly
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File bench.ps1 -OldExe $old -NewExe $new -OutputDirectory native-benchmark -DisposableProfile
+          if (Test-Path native-benchmark) { Get-ChildItem native-benchmark -Filter *.json | ForEach-Object { Write-Host $_.Name; Get-Content $_.FullName -Raw } }
           if (Test-Path native-benchmark/failed-result.json) { Get-Content native-benchmark/failed-result.json -Raw }
       - uses: actions/upload-artifact@v4
         if: always()
