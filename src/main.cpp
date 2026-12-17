@@ -1811,7 +1811,7 @@ bool LoadAtlas() {
 void ReleaseAtlases() {
     ReleaseCarePresentation();
     g.companionModel.SetWalkRegistration(nullptr);
-    g.careSprites.clear();careSpriteMemory={};g.authoredBoxProp.Reset();
+    g.careSprites.clear();ClearCareFrameCache();careSpriteMemory={};g.authoredBoxProp.Reset();
     g.styleBlendFrom.Reset(); g.styleBlendTo.Reset();
     for (auto& art : g.characters) { art.jointWalking.reset(); art.walking.reset(); art.base.Reset(); art.actions.Reset(); }
     g.jumpTreat.Reset(); g.gestures.Reset(); g.recline.Reset(); g.hanging.Reset(); g.companionBack.Reset(); g.sleepStyles.Reset();
