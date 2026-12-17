@@ -2042,7 +2042,10 @@ void SetMotion(Motion motion, ULONGLONG duration,ULONGLONG actionTicks=0,bool co
         motion==Motion::Knead?Clip::Knead:motion==Motion::Stretch?Clip::Settle:
         motion==Motion::TailChase?Clip::TailChase:motion==Motion::BellyRoll?Clip::Roll:
         cat::animation::IdleGestureClip(motion);
-    if(const auto* asset=LoadedCareSprite(clip,g.preferences.character);asset && asset->layout->program.stepCount)
+    // A startle is a story beat: its film opens with the jolt, and the escape
+    // that follows must not wait for the calm-down at the end of the clip.
+    if(const auto* asset=LoadedCareSprite(clip,g.preferences.character);asset && asset->layout->program.stepCount &&
+            clip!=Clip::Startled)
         duration=std::max<ULONGLONG>(duration,cat::sprite_sequence::ProgramDuration(asset->layout->program));
     if(motion==Motion::Jump || motion==Motion::Pounce) {
         if(const auto* jump=LoadedCareSprite(Clip::Jump,g.preferences.character);jump && jump->layout->program.stepCount)
@@ -2460,7 +2463,10 @@ void MaintainPerch(ULONGLONG ticks) {
         !g.toyEngaged && !g.waitingForStop && g.physics.OnPlatform() &&
         (g.motion == Motion::Idle || g.motion == Motion::Watch || g.motion == Motion::Walk || g.motion == Motion::Balance);
     if (available && strength > .08 && ticks >= g.perch.nextBalance) {
-        SetMotion(Motion::Balance, 1100);
+        // The filmed balance runs its whole sway; restarting it every 1.5 s
+        // while the window keeps moving would snap it back to the first drawing.
+        if (g.motion != Motion::Balance || !LoadedCareSprite(cat::sprite_sequence::Clip::Balance, g.preferences.character))
+            SetMotion(Motion::Balance, 1100);
         g.perch.nextBalance = ticks + 1500;
     } else if (available && CanStartAutonomousStory(ticks) && ticks >= g.perch.nextLookDown && strength < .02 &&
             std::abs(WalkingVelocity(g.physics.CurrentPose())) < 2) {

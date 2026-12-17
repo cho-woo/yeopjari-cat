@@ -53,7 +53,9 @@ int main() {
     // Moving target joints are followed exactly once the transition ends.
     transition.Reset(); transition.Apply(loaf,0,1); transition.Apply(idle,16,2);
     for(unsigned t=17;t<600;++t) {
+        // Watch is filmed; clear the film to exercise the joint fallback.
         auto target=Evaluate(Motion::Watch,t,t,1);
+        target.spriteClip=cat::sprite_sequence::Clip::None;target.spriteTimed=false;
         const auto result=transition.Apply(target,t,2);
         if(t>=196)assert(result.joints.headNod==target.joints.headNod);
     }

@@ -977,7 +977,8 @@ private:
         // A loaf keeps the rest length that was asked for; its film only
         // sets the shortest complete sit-down and stand-up.
         if(requestedClip==Clip::Loaf)duration=std::max(duration,RegisteredDuration(requestedClip,duration));
-        else if(requestedClip!=Clip::None)duration=RegisteredDuration(requestedClip,duration);
+        // A startle keeps its story length; the film opens with the jolt.
+        else if(requestedClip!=Clip::None&&requestedClip!=Clip::Startled)duration=RegisteredDuration(requestedClip,duration);
         if(m==cat::animation::Motion::Sleep)if(const auto* sleep=Registered(Clip::Sleep))
             duration=std::max<std::uint64_t>(duration,
                 cat::animation::ReferenceSleepIntroMs(&sleep->program,sleep->frameCount)+1500);

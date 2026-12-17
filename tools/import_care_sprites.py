@@ -59,6 +59,9 @@ LAYOUT['roll']=(24,'Roll',8,1)
 # Seated idle gestures filmed from the canonical front reference.
 IDLE_GESTURES=(('yawn','Yawn'),('ear-flick','EarFlick'),('greet','Greet'),('loaf','Loaf'),('sneeze','Sneeze'),('sniff','Sniff'))
 LAYOUT.update({name:(25+index,enum,8,1) for index,(name,enum) in enumerate(IDLE_GESTURES)})
+IDLE_GESTURES_V42=(('watch','Watch'),('look-down','LookDown'),('peek','Peek'),('pride','Pride'),('balance','Balance'),
+    ('sleep-talk','SleepTalk'),('startled','Startled'))
+LAYOUT.update({name:(31+index,enum,8,1) for index,(name,enum) in enumerate(IDLE_GESTURES_V42)})
 MAX_FRAMES=256
 MAX_STEPS=512
 MAX_CUES=64
@@ -204,7 +207,7 @@ def sequence(value,frame_count,label):
 def load_entries(manifest_path):
     if manifest_path is None:return []
     require(manifest_path.is_file(),f'Missing manifest: {manifest_path}')
-    require(manifest_path.stat().st_size<=1024*1024,'Manifest exceeds1MiB')
+    require(manifest_path.stat().st_size<=2*1024*1024,'Manifest exceeds 2 MiB')
     try:manifest=json.loads(manifest_path.read_text(encoding='utf-8-sig'),object_pairs_hook=unique_object)
     except (OSError,UnicodeError,ValueError) as error:raise ImportError('Cannot read manifest JSON') from error
     require(isinstance(manifest,dict) and set(manifest)=={'schema','clips'} and type(manifest['schema']) is int and manifest['schema'] in (1,2),
@@ -289,6 +292,10 @@ def load_entries(manifest_path):
         # 301..314 remain reserved by the retired-audio compatibility checks.
         if name in ('tail-chase','roll'):
             resource=450+character*2+(name=='roll')
+        elif clip_index>=31:
+            # 450/451 already hold tail chase and roll.
+            offset=clip_index-31
+            resource=character*32+(448+offset if offset<2 else 450+offset)
         elif clip_index>=13:
             resource=430+character*32+clip_index-13
         elif name in ('knead','reach'):
@@ -450,7 +457,7 @@ def video_action_entries(root,originals):
             'Video action manifest drift')
     replacements=load_entries(manifest)
     sources={entry['clip']:entry['source'] for entry in json.loads(manifest.read_text(encoding='utf-8'))['clips']}
-    require({entry['clip'] for entry in replacements}=={'jump','groom','punch','knead','reach','ball','toy','brake','slide','stumble','climb','fish','fly','turn','walk','run','eat','cursor-pounce','sleep','settle','tail-chase','roll'}|{name for name,_ in IDLE_GESTURES} and
+    require({entry['clip'] for entry in replacements}=={'jump','groom','punch','knead','reach','ball','toy','brake','slide','stumble','climb','fish','fly','turn','walk','run','eat','cursor-pounce','sleep','settle','tail-chase','roll'}|{name for name,_ in IDLE_GESTURES+IDLE_GESTURES_V42} and
             all(entry['character']==0 for entry in replacements), 'Incomplete video action family')
     for entry in replacements:
         entry['asset_path']=(Path('assets/video-actions')/sources[entry['clip']]).as_posix()

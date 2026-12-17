@@ -37,6 +37,11 @@ RESOURCE.update({'tail-chase':450,'roll':451})
 # Seated idle gestures. The seven numbers after the two paw films are free.
 IDLE_GESTURES=('yawn','ear-flick','greet','loaf','sneeze','sniff')
 RESOURCE.update({name:442+index for index,name in enumerate(IDLE_GESTURES)})
+# More seated gestures (2026-12-17). 450/451 already hold tail chase and roll.
+# The settled idle stays the painted reference with its own acting, so the
+# idle-v42 breathing take is kept as provenance only.
+IDLE_GESTURES_V42=('watch','look-down','peek','pride','balance','sleep-talk','startled')
+RESOURCE.update(dict(zip(IDLE_GESTURES_V42,(448,449,452,453,454,455,456))))
 SOURCE_ACTION = {'groom': 'wipe', 'punch': 'punch', 'jump': 'jump', 'knead': 'knead', 'reach': 'reach'}
 SOURCE_ACTION.update({name:name for name in ('ball','toy','brake','slide','stumble','climb')})
 SOURCE_ACTION['fish']='fish'
@@ -47,7 +52,7 @@ SOURCE_ACTION.update({'walk':'walk','run':'run','eat':'eat'})
 SOURCE_ACTION['sleep']='sleep-entry'
 SOURCE_ACTION['settle']='grounded-settle'
 SOURCE_ACTION.update({'tail-chase':'tail-chase','roll':'roll'})
-SOURCE_ACTION.update({name:name for name in IDLE_GESTURES})
+SOURCE_ACTION.update({name:name for name in IDLE_GESTURES+IDLE_GESTURES_V42})
 IDENTITY_PATH=DIRECTORY/'identity-v29.json'
 IDENTITY=json.loads(IDENTITY_PATH.read_text(encoding='utf-8')) if IDENTITY_PATH.exists() else {'clips':{}}
 REACH_KEYS = {

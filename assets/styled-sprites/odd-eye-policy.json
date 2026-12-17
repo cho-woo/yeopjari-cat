@@ -462,9 +462,93 @@
       "iris_mask_sha256": "ff4f5380ed4df8e79766f7abde1ca6027abde665fe8d0332ca2026b56a806de8",
       "alpha_exact": true,
       "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 448,
+      "base_source": "assets/video-actions/cream-watch.png",
+      "source": "c10-r448.png",
+      "input_sha256": "4785946981f162820d15e4f5ffa6d6fe00abe11f9eedd6f864fbd02de4e9bcc3",
+      "output_sha256": "468db81dd751c53c77fd37dd4112863e5e1bef0280d903cedaf27d8e239ac7c6",
+      "source_alpha_sha256": "fbec264f06ea47fcabb846ebd812191d9d5976886c40fa487c2de0d13c185bfb",
+      "iris_mask": "odd-eye-masks/c10-r448.png",
+      "iris_mask_sha256": "117a921e303fc4807e5a134f59846bb29da20520d3e4de3b2c67b861a7b2b068",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 449,
+      "base_source": "assets/video-actions/cream-look-down.png",
+      "source": "c10-r449.png",
+      "input_sha256": "15ada9effff5cd8bd99740f96637ea0f6ad26a858c1e055c62e8b716c36efa31",
+      "output_sha256": "5c8cb3549ca424ae8685a987de94ebe5b71d46bc137fe0bf95d768d253dd2655",
+      "source_alpha_sha256": "b7e9a64caea2acdf3970664e42d4928bca876177b16b10940449ef5d84ab53b5",
+      "iris_mask": "odd-eye-masks/c10-r449.png",
+      "iris_mask_sha256": "c77217256960d759138158f76b1586858395353cbc5792a39d51456c84335377",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 452,
+      "base_source": "assets/video-actions/cream-peek.png",
+      "source": "c10-r452.png",
+      "input_sha256": "6768a68fc6128811b707231202230344155b3b7c90ae2be2a060a09f0460a3ce",
+      "output_sha256": "7c705b096b67a4521e9f7c710386ae5a235d1739ba943d4929c637e545c2b8d0",
+      "source_alpha_sha256": "81b6c0db31afad574420f75ee2fd8884094f1346d2d9131d77d26948ddd6847c",
+      "iris_mask": "odd-eye-masks/c10-r452.png",
+      "iris_mask_sha256": "fc1284f0cd34c31f00a045c72f0ff34656af33571ea786ac12284c5f9ea4f8d9",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 453,
+      "base_source": "assets/video-actions/cream-pride.png",
+      "source": "c10-r453.png",
+      "input_sha256": "e19901453d22e4b395693aa6ebd4febf9cd5c3a3bedb0b542ae124088324ac2a",
+      "output_sha256": "f7db3efd8581916998e1771852c944285631cb2a8b69853df6b112e42e914af8",
+      "source_alpha_sha256": "45724e8fe4eb274378fed0dd7970e7780a10963428e0a7e52935f5bdb3818faf",
+      "iris_mask": "odd-eye-masks/c10-r453.png",
+      "iris_mask_sha256": "08a8e3931388dcd8702926df46677dc512a4b05120aac64d747419b6c1af6264",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 454,
+      "base_source": "assets/video-actions/cream-balance.png",
+      "source": "c10-r454.png",
+      "input_sha256": "269e92237299e424e27b69f94ea29f8d8e6e0aa8b3261ef9986391145dbbcd25",
+      "output_sha256": "8019ed24040f0612bfd2df4b3cef3963af2509a481f929262fccd9dc21d40e5f",
+      "source_alpha_sha256": "f70c800c3d392de51c3c6a4ca601aa1b62ea3ca3f6f47967e65a9f28b5b7ec8f",
+      "iris_mask": "odd-eye-masks/c10-r454.png",
+      "iris_mask_sha256": "edc93871ccec8dde7c6d09ae035de85e6a0973b542e1731c4bfb7178d40bf124",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 455,
+      "base_source": "assets/video-actions/cream-sleep-talk.png",
+      "source": "c10-r455.png",
+      "input_sha256": "289a80b6e35e3be5ff2ae0534b858bb7dd6d99f1f1f32c4a7a9cd490343c2869",
+      "output_sha256": "d18f1b9b052d3e3f0d0d6a767641340a83d92e7d45d165f19ebe4a968b9783bb",
+      "source_alpha_sha256": "5f44350277e4226fe12d048fca8ed2815c01294ff1099b20ed124cd145f32a32",
+      "iris_mask": "odd-eye-masks/c10-r455.png",
+      "iris_mask_sha256": "50805445d1919efc2fb374d03869eb53b300b216eb98dcf5fb0fbb5a274cd77c",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
+    },
+    {
+      "base_resource_id": 456,
+      "base_source": "assets/video-actions/cream-startled.png",
+      "source": "c10-r456.png",
+      "input_sha256": "81efc7cf228a603dcfde0e02eb7e327306fdab68e665308a0e31b80226a2a50e",
+      "output_sha256": "d588fae0526edb3bb7f1b6e9e53ada43848815f07fe2af2ac60c15e0af562699",
+      "source_alpha_sha256": "fe646c28fadc9f81250f863ed659a4be66605bc22c65250f921dd6dd94da1004",
+      "iris_mask": "odd-eye-masks/c10-r456.png",
+      "iris_mask_sha256": "fde23ce39b1962e3781aadd6f3a0fb682c181bf9b92ed61ecdd266a85ba39687",
+      "alpha_exact": true,
+      "skin_rgb_exact": true
     }
   ],
   "tool_sha256": "38aff80a6a8fe818168305d47c6f697ab0d9af7892119f3e5ab903e5c41c86c4",
   "additional_authoring_tool": "tools/pack_video_actions.py",
-  "additional_authoring_tool_sha256": "700d2c629b7fd62e0ba0494c12224e87971be2a1eaac6e14b6bcd2b4891e2dc3"
+  "additional_authoring_tool_sha256": "58486678491c9f0bafdbe38acf4f9bb7d36541456270242e8d4525cf82732906"
 }
