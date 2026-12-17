@@ -66,13 +66,19 @@ int NativeCareCacheCapacityTest(std::string& context) {
         decoded.reset();stream->Release();stream=nullptr; // No decoder survives playback.
         if(!ReadNativeCareUsage(decodeAfter))return 373;
         const auto decodeMs=GetTickCount64()-decodeStart;
-        std::array<const Bitmap*,cat::sprite_assets::kMaxFrames> images{};
-        std::array<const std::uint32_t*,cat::sprite_assets::kMaxFrames> buffers{};
-        std::array<std::size_t,cat::sprite_assets::kMaxFrames> capacities{};
+        // Frames stay resident packed; playback must neither repack nor move them.
+        std::array<const std::uint8_t*,cat::sprite_assets::kMaxFrames> buffers{};
+        std::array<std::size_t,cat::sprite_assets::kMaxFrames> sizes{};
         std::array<std::uint64_t,cat::sprite_assets::kMaxFrames> hashes{};
+        const auto unpackedHash=[&](const CareSpriteAtlas& atlas,unsigned frame) {
+            const auto pixels=UnpackCareFrame(atlas,0,frame);
+            return cat::Checksum(std::string(reinterpret_cast<const char*>(pixels.data()),pixels.size()*4));
+        };
         for(unsigned frame=0;frame<count;++frame) {
-            images[frame]=sprite->frames[frame].get();buffers[frame]=sprite->framePixels[frame].data();capacities[frame]=sprite->framePixels[frame].capacity();
-            hashes[frame]=cat::Checksum(std::string(reinterpret_cast<const char*>(buffers[frame]),cellWidth*cellHeight*4));
+            const auto& packed=sprite->packed[0][frame];
+            if(packed.pixels!=static_cast<std::uint32_t>(cellWidth*cellHeight))return 374;
+            buffers[frame]=packed.bytes.data();sizes[frame]=packed.bytes.size();
+            hashes[frame]=unpackedHash(*sprite,frame);
         }
         // A failed budget reservation must not replace even the first frame,
         // increment the caller's reservation or partially clear a valid cache.
@@ -105,13 +111,12 @@ int NativeCareCacheCapacityTest(std::string& context) {
             const auto* pixel=reinterpret_cast<const std::uint32_t*>(canvas.pixels)+100*180+90;
             if(*pixel!=color(frame))return 378;
             for(unsigned index=0;index<count;++index)
-                if(cached->frames[index].get()!=images[index]||cached->framePixels[index].data()!=buffers[index]||
-                        cached->framePixels[index].capacity()!=capacities[index])return 379;
+                if(cached->packed[0][index].bytes.data()!=buffers[index]||cached->packed[0][index].bytes.size()!=sizes[index])return 379;
         }
         if(!ReadNativeCareUsage(playbackAfter))return 373;
         const auto playbackMs=GetTickCount64()-playbackStart;
         for(unsigned frame=0;frame<count;++frame)
-            if(cat::Checksum(std::string(reinterpret_cast<const char*>(buffers[frame]),cellWidth*cellHeight*4))!=hashes[frame])return 379;
+            if(unpackedHash(*cached,frame)!=hashes[frame])return 379;
         cat::animation::Pose invalidFrame;invalidFrame.spriteClip=Clip::Groom;invalidFrame.spriteFrame=count;
         if(CareSpriteFor(invalidFrame,cat::Character::Cream))return 379;
         if(careSpriteMemory.decodedAtlases!=savedStats.decodedAtlases||careSpriteMemory.residentPixels!=savedStats.residentPixels||
