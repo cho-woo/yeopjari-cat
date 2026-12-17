@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "method": "dropshot_video_extraction",
-  "manifest_sha256": "2de1f20930253f9b2a0b955b097344dd8ad6c7f17013408c67f9b1f1ca0e3762",
+  "manifest_sha256": "a62abd9c8950ea13ea4bfc35f58a1edfe639b488fffc599099c96eb1507b55a1",
   "precomputed_only": true,
   "files": [
     {
@@ -47,10 +47,6 @@
     {
       "path": "cream-groom.png",
       "sha256": "f350b98189e96e9070ae7b70a28df333501739a21324d65cacac9311724dcbe7"
-    },
-    {
-      "path": "cream-idle-breathe.png",
-      "sha256": "267915f417f4d391c8a008592fed36817783e05ba74fb510a75f81851fe4cd7f"
     },
     {
       "path": "cream-jump.png",
@@ -342,7 +338,7 @@
     },
     {
       "path": "registration.json",
-      "sha256": "ef51228bf4f4d9aa0ba4ed6bdf8945392128a6634d0a637bf1df21028250489c"
+      "sha256": "5e200a80e913e809ba0be7a17c38b17061d41fe1707169148d8e6698e1cb78c4"
     },
     {
       "path": "runtime/ball-v40/cream-pounce.mp4",
@@ -1427,10 +1423,6 @@
     {
       "path": "tuxedo-groom.png",
       "sha256": "146c93e9e1a446afef912a24b27b5e33762e844b19bd03b129f56f66fad6256e"
-    },
-    {
-      "path": "tuxedo-idle-breathe.png",
-      "sha256": "fd95c2412dff580c9823e17de9022445ce35821fd6a96fe537ba46f3d866a79f"
     },
     {
       "path": "tuxedo-jump.png",

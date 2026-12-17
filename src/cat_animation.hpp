@@ -333,8 +333,8 @@ inline bool ApplyAuthoredLocomotion(Pose& pose,Motion displayed,const Locomotion
     const bool neutral=displayed==Motion::Idle || displayed==Motion::Watch;
     if(resourceAvailable && locomotion.AuthoredConfigured() && pose.groundContact &&
             ((locomotion.AuthoredStanding() && Walking(displayed)) ||
-                // A filmed idle breath or watch waits until the walk has
-                // settled; until then the side view finishes its stop.
+                // A filmed watch waits until the walk has settled; until
+                // then the side view finishes its stop.
                 (neutral && !pose.originalWalk && locomotion.RecentAuthoredWalk() &&
                  (pose.spriteClip==cat::sprite_sequence::Clip::None || IsIdleGestureClip(pose.spriteClip))))) {
         if(locomotion.AuthoredStanding()) {
@@ -620,12 +620,6 @@ inline Pose Evaluate(Motion motion, std::uint64_t elapsed, std::uint64_t ticks, 
         AttachSprite(p,Clip::Punch,elapsed);
         break;
     case Motion::Jump:AttachSprite(p,Clip::Jump,elapsed);break;
-    case Motion::Idle: {
-        // Filmed resting breath, looped for as long as the cat stays idle.
-        cat::sprite_sequence::Options breathing;breathing.stage=cat::sprite_sequence::Stage::Looping;
-        AttachSprite(p,Clip::IdleBreathe,elapsed,breathing);
-        break;
-    }
     default:
         // The joint pose above remains the fallback for a coat without
         // the filmed gesture.

@@ -9,9 +9,7 @@ int main() {
     // Cream has a filmed loaf, which joins through the care presentation.
     // This transition serves the joint fallback of a coat without that film.
     loaf.spriteClip=cat::sprite_sequence::Clip::None;loaf.spriteTimed=false;
-    // Idle and Watch are filmed too; clear the film to exercise the joint fallback.
     auto idle=Evaluate(Motion::Idle,0,6000,1); idle.joints={};
-    idle.spriteClip=cat::sprite_sequence::Clip::None;idle.spriteTimed=false;
     assert(loaf.joints.crouch==1);
     assert(transition.Apply(loaf,1000,1).joints.crouch==1);
     assert(transition.Apply(idle,1016,2).joints.crouch==1);
@@ -55,6 +53,7 @@ int main() {
     // Moving target joints are followed exactly once the transition ends.
     transition.Reset(); transition.Apply(loaf,0,1); transition.Apply(idle,16,2);
     for(unsigned t=17;t<600;++t) {
+        // Watch is filmed; clear the film to exercise the joint fallback.
         auto target=Evaluate(Motion::Watch,t,t,1);
         target.spriteClip=cat::sprite_sequence::Clip::None;target.spriteTimed=false;
         const auto result=transition.Apply(target,t,2);

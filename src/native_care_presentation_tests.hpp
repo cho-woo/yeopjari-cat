@@ -9,8 +9,6 @@ int NativeCarePresentationRenderTest(std::string& context) {
     if(!canvas.Create(420,320))return 330;
     const auto body=cat::appearance::VisualModifiers(g.nutrition,g.preferences.character);
     auto idle=cat::animation::Evaluate(Motion::Idle,0,500000,1);idle.face={};idle.joints={};
-    // Idle now carries a filmed breath; these fixtures start from the plain rest pose.
-    idle.spriteClip=Clip::None;idle.spriteTimed=false;
     auto groom=idle;cat::animation::AttachSprite(groom,Clip::Groom,0);cat::animation::UseAuthoredSprite(groom);
     auto neutral=idle;neutral.spriteClip=Clip::Sleep;neutral.spriteFrame=0;neutral.spriteTimed=false;
     cat::animation::UseAuthoredSprite(neutral);

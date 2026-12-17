@@ -60,7 +60,7 @@ LAYOUT['roll']=(24,'Roll',8,1)
 IDLE_GESTURES=(('yawn','Yawn'),('ear-flick','EarFlick'),('greet','Greet'),('loaf','Loaf'),('sneeze','Sneeze'),('sniff','Sniff'))
 LAYOUT.update({name:(25+index,enum,8,1) for index,(name,enum) in enumerate(IDLE_GESTURES)})
 IDLE_GESTURES_V42=(('watch','Watch'),('look-down','LookDown'),('peek','Peek'),('pride','Pride'),('balance','Balance'),
-    ('idle-breathe','IdleBreathe'),('sleep-talk','SleepTalk'),('startled','Startled'))
+    ('sleep-talk','SleepTalk'),('startled','Startled'))
 LAYOUT.update({name:(31+index,enum,8,1) for index,(name,enum) in enumerate(IDLE_GESTURES_V42)})
 MAX_FRAMES=256
 MAX_STEPS=512
