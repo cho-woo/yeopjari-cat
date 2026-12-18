@@ -101,7 +101,7 @@ int NativeCoatRenderTest(std::string& context) {
         if(d.clip==cat::sprite_sequence::Clip::Box) {
             if(asset->tuxedoStyle)return 441;
             for(unsigned frame=0;frame<d.frameCount;++frame)
-                if(!asset->tuxedoPixels[frame].empty()||asset->tuxedoFrames[frame])return 442;
+                if(!asset->packed[1][frame].empty()||CareFrameResident(*asset,C::Tuxedo,frame))return 442;
             continue; // Archived box art has no product event or new tuxedo asset.
         }
         const auto* style=cat::styled_assets::Find(8,d.resourceId,cat::styled_assets::kStyledAtlases);
@@ -112,24 +112,25 @@ int NativeCoatRenderTest(std::string& context) {
         if(!PrepareCareSpriteFrames(expected,*source.image,expectedPixels))return 442;
         for(unsigned frame=0;frame<d.frameCount;++frame) {
             context="independent native coats clip="+std::to_string(static_cast<int>(d.clip))+" frame="+std::to_string(frame);
-            const auto& a=asset->framePixels[frame];const auto& b=asset->tuxedoPixels[frame];
+            const auto a=UnpackCareFrame(*asset,0,frame);const auto b=UnpackCareFrame(*asset,1,frame);
             const auto& r=d.frames[frame].rect;
             const auto count=static_cast<std::size_t>(r.width)*r.height;
-            if(a.size()!=count||b.size()!=count||!asset->frames[frame]||!asset->tuxedoFrames[frame]||
-                    a.data()==b.data()||asset->frames[frame].get()==asset->tuxedoFrames[frame].get()||
-                    asset->frames[frame]->GetWidth()!=static_cast<UINT>(r.width)||
-                    asset->frames[frame]->GetHeight()!=static_cast<UINT>(r.height)||
-                    asset->tuxedoFrames[frame]->GetWidth()!=static_cast<UINT>(r.width)||
-                    asset->tuxedoFrames[frame]->GetHeight()!=static_cast<UINT>(r.height))return 442;
+            auto* creamFrame=CareFrame(*asset,C::Cream,frame);auto* tuxedoFrame=CareFrame(*asset,C::Tuxedo,frame);
+            if(a.size()!=count||b.size()!=count||!creamFrame||!tuxedoFrame||creamFrame==tuxedoFrame||
+                    asset->packed[0][frame].bytes.data()==asset->packed[1][frame].bytes.data()||
+                    creamFrame->GetWidth()!=static_cast<UINT>(r.width)||
+                    creamFrame->GetHeight()!=static_cast<UINT>(r.height)||
+                    tuxedoFrame->GetWidth()!=static_cast<UINT>(r.width)||
+                    tuxedoFrame->GetHeight()!=static_cast<UINT>(r.height)||
+                    CarePixels(*asset,C::Cream,frame)!=a||CarePixels(*asset,C::Tuxedo,frame)!=b)return 442;
             if(!native_coat_tests::ValidPixels(a.data(),r.width,r.height)||
                     !native_coat_tests::ValidPixels(b.data(),r.width,r.height))return 443;
             // The independently decoded declared PNG must supply these cached
             // pixels; correct metadata alone cannot prove the loader used it.
-            if(b!=expected.framePixels[frame]||native_coat_tests::PixelsHash(a)==native_coat_tests::PixelsHash(b))return 444;
+            if(b!=UnpackCareFrame(expected,0,frame)||native_coat_tests::PixelsHash(a)==native_coat_tests::PixelsHash(b))return 444;
             coatPixels+=b.size();
-            const auto* creamBuffer=a.data();const auto* tuxedoBuffer=b.data();
-            const auto* creamImage=asset->frames[frame].get();const auto* tuxedoImage=asset->tuxedoFrames[frame].get();
-            const auto creamCapacity=a.capacity(),tuxedoCapacity=b.capacity();
+            const auto* creamBuffer=asset->packed[0][frame].bytes.data();const auto* tuxedoBuffer=asset->packed[1][frame].bytes.data();
+            const auto creamCapacity=asset->packed[0][frame].bytes.size(),tuxedoCapacity=asset->packed[1][frame].bytes.size();
             const auto creamHash=native_coat_tests::PixelsHash(a),tuxedoHash=native_coat_tests::PixelsHash(b);
             cat::animation::Pose pose;pose.spriteClip=d.clip;pose.spriteFrame=frame;
             cat::animation::UseAuthoredSprite(pose);
@@ -140,9 +141,10 @@ int NativeCoatRenderTest(std::string& context) {
                 if(!draw(cream,C::Cream,pose)||!draw(tuxedo,C::Tuxedo,pose))return 445;
                 if(!native_coat_tests::ValidPixels(reinterpret_cast<const std::uint32_t*>(cream.pixels),420,340,true)||
                         !native_coat_tests::ValidPixels(reinterpret_cast<const std::uint32_t*>(tuxedo.pixels),420,340,true))return 446;
-                if(a.data()!=creamBuffer||b.data()!=tuxedoBuffer||a.capacity()!=creamCapacity||b.capacity()!=tuxedoCapacity||
-                        asset->frames[frame].get()!=creamImage||asset->tuxedoFrames[frame].get()!=tuxedoImage||
-                        native_coat_tests::PixelsHash(a)!=creamHash||native_coat_tests::PixelsHash(b)!=tuxedoHash)return 446;
+                if(asset->packed[0][frame].bytes.data()!=creamBuffer||asset->packed[1][frame].bytes.data()!=tuxedoBuffer||
+                        asset->packed[0][frame].bytes.size()!=creamCapacity||asset->packed[1][frame].bytes.size()!=tuxedoCapacity||
+                        native_coat_tests::PixelsHash(UnpackCareFrame(*asset,0,frame))!=creamHash||
+                        native_coat_tests::PixelsHash(UnpackCareFrame(*asset,1,frame))!=tuxedoHash)return 446;
             }
             if(frame==0||frame==d.frameCount/2||frame==d.frameCount-1) {
                 const int pair=frame==0?0:frame==d.frameCount/2?1:2;
@@ -251,19 +253,19 @@ int NativeCoatRenderTest(std::string& context) {
         if(!PrepareCareSpriteFrames(expected,*declared.image,pixels))return 454;
         for(unsigned frame=0;frame<d.frameCount;++frame) {
             context="OddEye native clip="+std::to_string(static_cast<unsigned>(d.clip))+" frame="+std::to_string(frame);
-            const auto& cached=CarePixels(*asset,C::OddEye,frame);const auto& r=d.frames[frame].rect;
+            const auto cached=UnpackCareFrame(*asset,2,frame);const auto& r=d.frames[frame].rect;
             auto* image=CareFrame(*asset,C::OddEye,frame);
-            if(cached!=expected.framePixels[frame]||!image||
+            if(cached.empty()||cached!=UnpackCareFrame(expected,0,frame)||!image||CarePixels(*asset,C::OddEye,frame)!=cached||
                     !native_coat_tests::ValidPixels(cached.data(),r.width,r.height)||
-                    native_coat_tests::PixelsHash(cached)==native_coat_tests::PixelsHash(asset->framePixels[frame]))return 455;
-            const auto* address=cached.data();const auto capacity=cached.capacity(),hash=native_coat_tests::PixelsHash(cached);
+                    native_coat_tests::PixelsHash(cached)==native_coat_tests::PixelsHash(UnpackCareFrame(*asset,0,frame)))return 455;
+            const auto* address=asset->packed[2][frame].bytes.data();const auto capacity=asset->packed[2][frame].bytes.size(),hash=native_coat_tests::PixelsHash(cached);
             cat::animation::Pose pose;pose.spriteClip=d.clip;pose.spriteFrame=frame;
             for(bool flip:{false,true}) {
                 pose.flip=flip;
                 if(!draw(cream,C::OddEye,pose)||
                         !native_coat_tests::ValidPixels(reinterpret_cast<const std::uint32_t*>(cream.pixels),420,340,true)||
-                        cached.data()!=address||cached.capacity()!=capacity||native_coat_tests::PixelsHash(cached)!=hash||
-                        CareFrame(*asset,C::OddEye,frame)!=image)return 455;
+                        asset->packed[2][frame].bytes.data()!=address||asset->packed[2][frame].bytes.size()!=capacity||
+                        native_coat_tests::PixelsHash(CarePixels(*asset,C::OddEye,frame))!=hash)return 455;
             }
             ++oddFrames;oddPixels+=cached.size();
         }

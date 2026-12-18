@@ -1,0 +1,90 @@
+name: Compare CPU and memory against the released app
+# Run by hand (Actions > Run workflow) on any branch to compare it with the release.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/setup.sh > /tmp/setup.log 2>&1 || (tail -50 /tmp/setup.log; exit 1)
+      - run: bash build.sh
+      - name: Build a null video sink for the live render trace
+        run: |
+          printf '%s\n' '#include <windows.h>' 'int main(void){HANDLE in=GetStdHandle(STD_INPUT_HANDLE);static char b[1<<20];DWORD n;while(ReadFile(in,b,sizeof b,&n,0)&&n){}return 0;}' > /tmp/nullenc.c
+          toolchain/llvm-mingw-*/bin/x86_64-w64-mingw32-clang -O2 -o release/nullenc.exe /tmp/nullenc.c
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-exe
+          path: |
+            release/YeopjariCat.exe
+            release/nullenc.exe
+          if-no-files-found: error
+  benchmark:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-exe
+          path: candidate
+      - name: Measure the released v2.0.43 and this build on the same runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path baseline | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cho-woo/yeopjari-cat/releases/download/v2.0.43/YeopjariCat-2.0.43.exe' -OutFile baseline/YeopjariCat-2.0.43.exe
+          $old = (Resolve-Path 'baseline/YeopjariCat-2.0.43.exe').Path
+          $new = (Resolve-Path 'candidate/YeopjariCat.exe').Path
+          # The harness pins its baseline to v2.0.15; compare against the current release instead.
+          (Get-Content tools/benchmark_windows.ps1 -Raw).Replace("'^2\.0\.15(?:\.|$)'", "'^2\.0\.43(?:\.|$)'") | Set-Content -Encoding utf8BOM bench.ps1
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File bench.ps1 -ValidateOnly
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File bench.ps1 -OldExe $old -NewExe $new -OutputDirectory native-benchmark -DisposableProfile
+          if (Test-Path native-benchmark) { Get-ChildItem native-benchmark -Filter *.json | ForEach-Object { Write-Host $_.Name; Get-Content $_.FullName -Raw } }
+          if (Test-Path native-benchmark/failed-result.json) { Get-Content native-benchmark/failed-result.json -Raw }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-benchmark
+          path: native-benchmark
+  render-trace:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-exe
+          path: candidate
+      - name: Time each frame's drawing in the real app loop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path baseline | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cho-woo/yeopjari-cat/releases/download/v2.0.43/YeopjariCat-2.0.43.exe' -OutFile baseline/YeopjariCat.exe
+          $sink = (Resolve-Path 'candidate/nullenc.exe').Path
+          foreach ($pair in @(@('old','baseline'),@('new','candidate'))) {
+            $dir = New-Item -ItemType Directory -Path ("trace-" + $pair[0]) -Force
+            $exe = (Resolve-Path ($pair[1] + '/YeopjariCat.exe')).Path
+            Push-Location $dir
+            $p = Start-Process -FilePath $exe -ArgumentList @('--live-motion-audit','0','0','12','1',$sink,'--framebuffer') -PassThru -Wait
+            Write-Host "$($pair[0]) exit $($p.ExitCode)"
+            Pop-Location
+            if (Test-Path "$dir/trace.csv") {
+              $rows = Import-Csv "$dir/trace.csv" | Where-Object { $_.role -eq '0' }
+              foreach ($col in 'timer_gap_ms','physics_ms','companion_ms','dispatch_ms','render_ms') {
+                $v = @($rows | ForEach-Object { [double]$_.$col } | Sort-Object)
+                if ($v.Count) { Write-Host ("{0} {1}: n={2} mean={3:N2} p50={4:N2} p95={5:N2}" -f $pair[0],$col,$v.Count,(($v|Measure-Object -Average).Average),$v[[int]($v.Count/2)],$v[[int]($v.Count*0.95)]) }
+              }
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: render-trace
+          path: trace-*

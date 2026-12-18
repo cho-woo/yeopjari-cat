@@ -220,7 +220,7 @@ int NativeActualCareSpriteRenderTest(std::string& context) {
         for(unsigned index=0;index<layout.frameCount;++index) {
             const auto& rect=layout.frames[index].rect;
             const std::size_t pixels=static_cast<std::size_t>(rect.width)*rect.height;
-            if(!asset->frames[index]||asset->framePixels[index].size()!=pixels)return 294;
+            if(asset->packed[0][index].pixels!=pixels||asset->packed[0][index].bytes.empty())return 294;
             totalPixels+=pixels;++totalFrames;
         }
     }

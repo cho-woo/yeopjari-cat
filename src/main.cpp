@@ -35,6 +35,7 @@
 #include "cat_nutrition.hpp"
 #include "cat_appearance_visual.hpp"
 #include "cat_fish.hpp"
+#include "cat_frame_codec.hpp"
 #include "cat_behavior.hpp"
 #include "cat_random_zoomies.hpp"
 #include "cat_keyboard_play.hpp"
@@ -243,6 +244,7 @@ struct SpriteAtlas {
         standingHeight = 1;
     }
 };
+std::uint64_t NextCareAtlasSerial() {static std::uint64_t next=0;return ++next;}
 struct CareSpriteAtlas {
     // Three possible coat rasters are allocated at load, then reused by every jump draw.
     mutable std::array<std::vector<std::uint32_t>,3> jumpRaster;
@@ -259,12 +261,18 @@ struct CareSpriteAtlas {
     const cat::sprite_assets::Descriptor* layout=nullptr;
     const cat::styled_assets::Atlas* tuxedoStyle=nullptr;
     const cat::styled_assets::Atlas* oddEyeStyle=nullptr;
-    std::array<std::vector<std::uint32_t>,cat::sprite_assets::kMaxFrames> framePixels;
-    std::array<std::unique_ptr<Bitmap>,cat::sprite_assets::kMaxFrames> frames;
-    std::array<std::vector<std::uint32_t>,cat::sprite_assets::kMaxFrames> tuxedoPixels;
-    std::array<std::unique_ptr<Bitmap>,cat::sprite_assets::kMaxFrames> tuxedoFrames;
-    std::array<std::vector<std::uint32_t>,cat::sprite_assets::kMaxFrames> oddEyePixels;
-    std::array<std::unique_ptr<Bitmap>,cat::sprite_assets::kMaxFrames> oddEyeFrames;
+    // Frames stay resident only in packed (lossless) form, one array per coat
+    // (0 Cream, 1 Tuxedo, 2 OddEye). CarePixels/CareFrame unpack on use into
+    // a small shared cache; the drawn pixels are bit-identical to the source.
+    struct PackedFrame {
+        std::vector<std::uint8_t> bytes;
+        std::uint32_t pixels=0;
+        bool empty() const {return pixels==0;}
+    };
+    std::array<std::array<PackedFrame,cat::sprite_assets::kMaxFrames>,3> packed;
+    // Identifies this atlas and each coat's current contents to the unpack cache.
+    std::uint64_t serial=NextCareAtlasSerial();
+    std::array<std::uint64_t,3> generation{};
     IStream* stream=nullptr;
     std::unique_ptr<Bitmap> image;
     ~CareSpriteAtlas() { image.reset();if(stream)stream->Release(); }
@@ -1340,13 +1348,70 @@ const cat::styled_assets::Atlas* CareStyle(const CareSpriteAtlas& sprite,cat::Ch
     return character==cat::Character::OddEye?sprite.oddEyeStyle:
         character==cat::Character::Tuxedo?sprite.tuxedoStyle:nullptr;
 }
+// Unpacked frames live only in this small most-recently-used cache. A draw
+// touches at most a handful of frames (two during a crossfade), so a frame
+// stays unpacked while it is shown and only the packed bytes stay resident.
+struct CareFrameCacheSlot {
+    std::uint64_t serial=0,generation=0,use=0;
+    unsigned coat=0,index=0;
+    std::vector<std::uint32_t> pixels;
+    std::unique_ptr<Bitmap> image;
+};
+struct CareFrameCacheStats {std::uint64_t hits=0,unpacks=0,failures=0;};
+constexpr std::size_t kCareFrameCacheSlots=24;
+std::array<CareFrameCacheSlot,kCareFrameCacheSlots> careFrameCache;
+std::uint64_t careFrameCacheClock=0;
+CareFrameCacheStats careFrameCacheStats;
+void ClearCareFrameCache() {for(auto& slot:careFrameCache){slot.image.reset();std::vector<std::uint32_t>().swap(slot.pixels);slot.serial=0;}}
+const CareSpriteAtlas::PackedFrame* PackedCareFrame(const CareSpriteAtlas& sprite,unsigned coat,unsigned index) {
+    if(coat>2||index>=cat::sprite_assets::kMaxFrames)return nullptr;
+    const auto& frame=sprite.packed[coat][index];
+    return frame.empty()?nullptr:&frame;
+}
+bool CareFrameResident(const CareSpriteAtlas& sprite,cat::Character character,unsigned index) {
+    return PackedCareFrame(sprite,CareCoatIndex(character),index)!=nullptr;
+}
+// Fresh, cache-independent copy of a frame's exact pixels (tests and tools).
+std::vector<std::uint32_t> UnpackCareFrame(const CareSpriteAtlas& sprite,unsigned coat,unsigned index) {
+    const auto* frame=PackedCareFrame(sprite,coat,index);
+    if(!frame)return {};
+    std::vector<std::uint32_t> pixels(frame->pixels);
+    if(!cat::frame_codec::Decode(frame->bytes,pixels.data(),pixels.size()))return {};
+    return pixels;
+}
+CareFrameCacheSlot* UnpackedCareFrame(const CareSpriteAtlas& sprite,unsigned coat,unsigned index) {
+    const auto* frame=PackedCareFrame(sprite,coat,index);
+    if(!frame||!sprite.layout||index>=sprite.layout->frameCount)return nullptr;
+    const auto generation=sprite.generation[coat];
+    for(auto& slot:careFrameCache)if(slot.serial==sprite.serial&&slot.generation==generation&&
+            slot.coat==coat&&slot.index==index&&slot.image) {
+        slot.use=++careFrameCacheClock;++careFrameCacheStats.hits;return &slot;
+    }
+    auto* victim=&careFrameCache[0];
+    for(auto& slot:careFrameCache)if(slot.use<victim->use)victim=&slot;
+    const auto& rect=sprite.layout->frames[index].rect;
+    if(static_cast<std::size_t>(rect.width)*rect.height!=frame->pixels){++careFrameCacheStats.failures;return nullptr;}
+    victim->image.reset();victim->serial=0;
+    try {victim->pixels.resize(frame->pixels);}
+    catch(const std::bad_alloc&){++careFrameCacheStats.failures;return nullptr;}
+    if(!cat::frame_codec::Decode(frame->bytes,victim->pixels.data(),victim->pixels.size())) {
+        ++careFrameCacheStats.failures;return nullptr;
+    }
+    victim->image=std::make_unique<Bitmap>(rect.width,rect.height,rect.width*4,PixelFormat32bppPARGB,
+        reinterpret_cast<BYTE*>(victim->pixels.data()));
+    if(victim->image->GetLastStatus()!=Ok){victim->image.reset();++careFrameCacheStats.failures;return nullptr;}
+    victim->serial=sprite.serial;victim->generation=generation;victim->coat=coat;victim->index=index;
+    victim->use=++careFrameCacheClock;++careFrameCacheStats.unpacks;
+    return victim;
+}
 const std::vector<std::uint32_t>& CarePixels(const CareSpriteAtlas& sprite,cat::Character character,unsigned index) {
-    return character==cat::Character::OddEye?sprite.oddEyePixels[index]:
-        character==cat::Character::Tuxedo?sprite.tuxedoPixels[index]:sprite.framePixels[index];
+    static const std::vector<std::uint32_t> none;
+    const auto* slot=UnpackedCareFrame(sprite,CareCoatIndex(character),index);
+    return slot?slot->pixels:none;
 }
 Bitmap* CareFrame(const CareSpriteAtlas& sprite,cat::Character character,unsigned index) {
-    return character==cat::Character::OddEye?sprite.oddEyeFrames[index].get():
-        character==cat::Character::Tuxedo?sprite.tuxedoFrames[index].get():sprite.frames[index].get();
+    auto* slot=UnpackedCareFrame(sprite,CareCoatIndex(character),index);
+    return slot?slot->image.get():nullptr;
 }
 bool PrepareConnectedJumpRaster(CareSpriteAtlas& sprite,unsigned coat) {
     if(!sprite.layout||!cat::video_ground_bridge::JumpTurns(*sprite.layout).valid)return true;
@@ -1408,9 +1473,10 @@ bool PrepareCareSpriteFrames(CareSpriteAtlas& sprite,Bitmap& atlas,std::size_t& 
     struct Unlock {Bitmap& image;BitmapData& data;~Unlock(){image.UnlockBits(&data);}} unlock{atlas,data};
     CareSpriteAtlas prepared;prepared.layout=&layout;
     try {
+        std::vector<std::uint32_t> pixels;
         for(unsigned frame=0;frame<layout.frameCount;++frame) {
             const auto& r=layout.frames[frame].rect;
-            auto& pixels=prepared.framePixels[frame];pixels.resize(static_cast<std::size_t>(r.width)*r.height);
+            pixels.resize(static_cast<std::size_t>(r.width)*r.height);
             for(int y=0;y<r.height;++y) {
                 const auto* row=static_cast<const BYTE*>(data.Scan0)+static_cast<ptrdiff_t>(r.y+y)*data.Stride+r.x*4;
                 auto* target=reinterpret_cast<BYTE*>(pixels.data()+static_cast<std::size_t>(y)*r.width);
@@ -1423,14 +1489,14 @@ bool PrepareCareSpriteFrames(CareSpriteAtlas& sprite,Bitmap& atlas,std::size_t& 
                     if(px[1]>limit)px[1]=limit;
                 }
             }
-            prepared.frames[frame]=std::make_unique<Bitmap>(r.width,r.height,r.width*4,
-                PixelFormat32bppPARGB,reinterpret_cast<BYTE*>(pixels.data()));
-            if(prepared.frames[frame]->GetLastStatus()!=Ok)return false;
+            auto& packed=prepared.packed[0][frame];
+            if(!cat::frame_codec::Encode(pixels.data(),pixels.size(),packed.bytes))return false;
+            packed.pixels=static_cast<std::uint32_t>(pixels.size());
         }
     } catch(const std::bad_alloc&) {return false;}
-    // Commit only complete frames. Each bitmap owns no pixels; vectors outlive it.
-    sprite.frames=std::move(prepared.frames);
-    sprite.framePixels=std::move(prepared.framePixels);
+    // Commit only complete frames, packed; they are unpacked again when drawn.
+    sprite.packed[0]=std::move(prepared.packed[0]);
+    sprite.generation[0]=NextCareAtlasSerial();
     residentPixels+=needed;
     return PrepareConnectedJumpRaster(sprite,false);
 }
@@ -1472,13 +1538,9 @@ bool PrepareStyledCareFrames(CareSpriteAtlas& sprite,Bitmap& authored,
             needed>budget-residentPrefix-styledPixels)return false;
     CareSpriteAtlas prepared;prepared.layout=sprite.layout;
     if(!PrepareCareSpriteFrames(prepared,authored,styledPixels))return false;
-    if(appearance.character==10) {
-        sprite.oddEyePixels=std::move(prepared.framePixels);
-        sprite.oddEyeFrames=std::move(prepared.frames);sprite.oddEyeStyle=&appearance;
-    } else {
-        sprite.tuxedoPixels=std::move(prepared.framePixels);
-        sprite.tuxedoFrames=std::move(prepared.frames);sprite.tuxedoStyle=&appearance;
-    }
+    const unsigned coat=appearance.character==10?2:1;
+    sprite.packed[coat]=std::move(prepared.packed[0]);sprite.generation[coat]=NextCareAtlasSerial();
+    if(coat==2)sprite.oddEyeStyle=&appearance;else sprite.tuxedoStyle=&appearance;
     return PrepareConnectedJumpRaster(sprite,appearance.character==10?2:1);
 }
 
@@ -1517,11 +1579,11 @@ std::unique_ptr<CareSpriteAtlas> LoadReviewCareSprite(const cat::sprite_assets::
 bool SelectMeshWalkReview() {
 #if YEOPJARI_HAS_MESH_WALK_REVIEW
     for(auto& sprite:g.careSprites)if(sprite->layout->clip==cat::sprite_sequence::Clip::Walk) {
-        std::size_t oldPixels=0;for(unsigned i=0;i<sprite->layout->frameCount;++i)oldPixels+=sprite->framePixels[i].size();
+        std::size_t oldPixels=0;for(unsigned i=0;i<sprite->layout->frameCount;++i)oldPixels+=sprite->packed[0][i].pixels;
         const auto resident=careSpriteMemory.residentPixels-oldPixels,coats=careSpriteMemory.tuxedoPixels-oldPixels;
         auto review=LoadReviewCareSprite(cat::mesh_walk::kDescriptor,cat::mesh_walk::kResource,resident,coats);
         if(!review)return false;
-        std::size_t pixels=0;for(unsigned i=0;i<review->layout->frameCount;++i)pixels+=review->framePixels[i].size();
+        std::size_t pixels=0;for(unsigned i=0;i<review->layout->frameCount;++i)pixels+=review->packed[0][i].pixels;
         careSpriteMemory.residentFrames=careSpriteMemory.residentFrames-sprite->layout->frameCount+review->layout->frameCount;
         careSpriteMemory.residentPixels=resident+pixels;careSpriteMemory.tuxedoPixels=coats+pixels;
         ++careSpriteMemory.decodedAtlases;sprite=std::move(review);
@@ -1595,12 +1657,12 @@ bool EnsureCareCoats(cat::Character primary,cat::Character secondary=cat::Charac
         coat==1?cat::Character::Tuxedo:cat::Character::Cream;};
     for(unsigned coat=0;coat<3;++coat)if(!keep[coat])for(auto& item:g.careSprites) {
         auto& sprite=*item;if(sprite.layout->clip==cat::sprite_sequence::Clip::Box)continue;
-        auto& pixels=coat==2?sprite.oddEyePixels:coat==1?sprite.tuxedoPixels:sprite.framePixels;
-        auto& frames=coat==2?sprite.oddEyeFrames:coat==1?sprite.tuxedoFrames:sprite.frames;
         std::size_t released=0;
         for(unsigned i=0;i<sprite.layout->frameCount;++i) {
-            frames[i].reset();released+=pixels[i].size();std::vector<std::uint32_t>().swap(pixels[i]);
+            auto& frame=sprite.packed[coat][i];released+=frame.pixels;
+            std::vector<std::uint8_t>().swap(frame.bytes);frame.pixels=0;
         }
+        sprite.generation[coat]=NextCareAtlasSerial();
         if(coat==0)careSpriteMemory.residentPixels-=released;
         else careSpriteMemory.tuxedoPixels-=released; // Historical counter: all styled pixels.
         if(coat==1)sprite.tuxedoStyle=nullptr;else if(coat==2)sprite.oddEyeStyle=nullptr;
@@ -1612,7 +1674,7 @@ bool EnsureCareCoats(cat::Character primary,cat::Character secondary=cat::Charac
         const auto character=characterFor(coat);std::vector<int> decoded;
         for(const auto& item:g.careSprites) {
             const auto& layout=*item->layout;
-            if(layout.clip==cat::sprite_sequence::Clip::Box||CareFrame(*item,character,0)||
+            if(layout.clip==cat::sprite_sequence::Clip::Box||CareFrameResident(*item,character,0)||
                     std::find(decoded.begin(),decoded.end(),layout.resourceId)!=decoded.end())continue;
             CareSpriteAtlas source;
             const auto* style=coat?cat::styled_assets::Find(static_cast<unsigned>(character),
@@ -1688,7 +1750,7 @@ bool LoadAtlas() {
     // Source PNG bytes remain unchanged; this is a cached rendering layer.
     bool finalBox=false;
     for(const auto& sprite:g.careSprites)if(sprite->layout->clip==cat::sprite_sequence::Clip::Box &&
-            sprite->layout->character==static_cast<unsigned>(cat::Character::Cream) && sprite->frames[0]) {
+            sprite->layout->character==static_cast<unsigned>(cat::Character::Cream) && CareFrameResident(*sprite,cat::Character::Cream,0)) {
         auto image=std::make_unique<Bitmap>(228,136,PixelFormat32bppPARGB);
         if(image->GetLastStatus()!=Ok)return false;
         {
@@ -1698,7 +1760,7 @@ bool LoadAtlas() {
                 {131,135},{25,118},{23,77},{0,87},{20,50},{21,29}};
             GraphicsPath mask;mask.AddPolygon(outline,static_cast<int>(std::size(outline)));
             graphics.SetClip(&mask);
-            graphics.DrawImage(sprite->frames[0].get(),Rect(0,0,228,136),204,268,228,136,UnitPixel);
+            graphics.DrawImage(CareFrame(*sprite,cat::Character::Cream,0),Rect(0,0,228,136),204,268,228,136,UnitPixel);
             graphics.Flush(FlushIntentionSync);
         }
         g.authoredBoxProp.Reset();g.authoredBoxProp.image=std::move(image);
@@ -1749,7 +1811,7 @@ bool LoadAtlas() {
 void ReleaseAtlases() {
     ReleaseCarePresentation();
     g.companionModel.SetWalkRegistration(nullptr);
-    g.careSprites.clear();careSpriteMemory={};g.authoredBoxProp.Reset();
+    g.careSprites.clear();ClearCareFrameCache();careSpriteMemory={};g.authoredBoxProp.Reset();
     g.styleBlendFrom.Reset(); g.styleBlendTo.Reset();
     for (auto& art : g.characters) { art.jointWalking.reset(); art.walking.reset(); art.base.Reset(); art.actions.Reset(); }
     g.jumpTreat.Reset(); g.gestures.Reset(); g.recline.Reset(); g.hanging.Reset(); g.companionBack.Reset(); g.sleepStyles.Reset();
@@ -2873,7 +2935,7 @@ const CareSpriteAtlas* CareSpriteFor(const cat::animation::Pose& pose,cat::Chara
     if(clip==Clip::None || (clip!=Clip::Jump && clip!=Clip::CursorPounce && clip!=Clip::Climb && !pose.groundContact))return nullptr;
     if(const auto* sprite=LoadedCareSprite(clip,character)) {
         const auto index=SpriteFrameFor(pose,*sprite->layout);
-        if(index<sprite->layout->frameCount && (CareFrame(*sprite,character,index) || sprite->image))return sprite;
+        if(index<sprite->layout->frameCount && (CareFrameResident(*sprite,character,index) || sprite->image))return sprite;
     }
     return nullptr;
 }

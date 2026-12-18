@@ -30,8 +30,8 @@ int NativeMeshWalkReview(std::string& context,bool required=false) {
     if(!review)return 492;
     for(unsigned frame=0;frame<candidate.frameCount;++frame) {
         context="native mesh Walk source alpha/sole coverage frame="+std::to_string(frame);
-        const auto& r=candidate.frames[frame].rect;const auto& a=review->framePixels[frame];const auto& b=review->tuxedoPixels[frame];
-        if(a.size()!=b.size())return 492;
+        const auto& r=candidate.frames[frame].rect;const auto a=UnpackCareFrame(*review,0,frame);const auto b=UnpackCareFrame(*review,1,frame);
+        if(a.empty()||a.size()!=b.size())return 492;
         for(int y=0;y<r.height;++y)for(int x=0;x<r.width;++x) {
             const unsigned alpha=a[static_cast<std::size_t>(y)*r.width+x]>>24;
             if(alpha!=(b[static_cast<std::size_t>(y)*r.width+x]>>24))return 492;
