@@ -222,11 +222,14 @@ struct SpriteAtlas {
         std::vector<std::uint32_t> cursorPixels;
         std::unique_ptr<Bitmap> cursorImage;
         bool valid = false, partsValid = false;
+        // Joint-animated cells get their four work buffers on first use, so a
+        // coat that is loaded but never shown keeps only its source pixels.
+        bool deformable = false;
         void Reset() {
             sourceImage.reset();image.reset();bodyImage.reset();headImage.reset();expressionImage.reset();
             cursorImage.reset();cursorPixels.clear();cursorParts={};
             source.clear();deformed.clear();body.clear();head.clear();expression.clear();
-            width=height=groundInset=0;controls={};valid=partsValid=false;
+            width=height=groundInset=0;controls={};valid=partsValid=deformable=false;
         }
     };
     std::array<Skin, 32> skins;
@@ -1313,16 +1316,7 @@ bool LoadAtlasResource(int resourceId, SpriteAtlas& sheet, int columns = 4, int 
             if (skin.sourceImage->GetLastStatus() != Ok) { atlas->UnlockBits(&data); return false; }
         }
         if (!needsSkin || kind==130) continue; // Parts retain only the reusable source pixels.
-        skin.deformed.resize(skin.source.size());
-        skin.body.resize(skin.source.size()); skin.head.resize(skin.source.size()); skin.expression.resize(skin.source.size());
-        skin.expressionImage = std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
-            PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(skin.expression.data()));
-        skin.image = std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
-            PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(skin.deformed.data()));
-        skin.bodyImage = std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
-            PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(skin.body.data()));
-        skin.headImage = std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
-            PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(skin.head.data()));
+        skin.deformable = true; // Work buffers are allocated by PrepareSkin on first use.
     }
     atlas->UnlockBits(&data);
     if(kind==130) {atlas.reset();if(stream){stream->Release();stream=nullptr;}}
@@ -1743,8 +1737,27 @@ SpriteAtlas::Skin* IdleProxySkin(SpriteAtlas& atlas,double displayedHeight) {
     return &skin;
 }
 
+// Diagnostic only: when YEOPJARI_MEMORY_TRACE names a file, each startup stage
+// appends its private and working-set bytes there. Off (no file I/O) otherwise.
+void MemoryCheckpoint(const char* stage) {
+    static const std::wstring path=[]{wchar_t buffer[MAX_PATH]{};
+        const auto n=GetEnvironmentVariableW(L"YEOPJARI_MEMORY_TRACE",buffer,MAX_PATH);
+        return n&&n<MAX_PATH?std::wstring(buffer):std::wstring();}();
+    if(path.empty())return;
+    struct Counters {DWORD cb,faults;SIZE_T peakWorking,working,peakPaged,paged,peakNonPaged,nonPaged,pagefile,peakPagefile,privateUsage;} c{};
+    using Read=BOOL(WINAPI*)(HANDLE,Counters*,DWORD);
+    static auto read=reinterpret_cast<Read>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"K32GetProcessMemoryInfo"));
+    c.cb=sizeof(c);if(!read||!read(GetCurrentProcess(),&c,sizeof(c)))return;
+    if(FILE* f=_wfopen(path.c_str(),L"a")){
+        std::fprintf(f,"%s private_mb=%.1f working_mb=%.1f peak_working_mb=%.1f\n",stage,
+            c.privateUsage/1048576.0,c.working/1048576.0,c.peakWorking/1048576.0);
+        std::fclose(f);
+    }
+}
 bool LoadAtlas() {
+    MemoryCheckpoint("load_start");
     if(!LoadCareSprites())return false;
+    MemoryCheckpoint("care_sprites");
     // Prepare the empty prop once from the supplied box drawing. Its outline
     // overlaps the seated cat, so a rectangular crop alone would retain fur.
     // Source PNG bytes remain unchanged; this is a cached rendering layer.
@@ -1775,6 +1788,7 @@ bool LoadAtlas() {
         // The relaxed sitting pose is the size reference across a character's sheets.
         art.actions.standingHeight = std::max(1, art.actions.frames[6].Height);
     }
+    MemoryCheckpoint("cream_atlases");
     if (!LoadAtlasResource(105, g.jumpTreat, 2, 4) || !LoadAtlasResource(106, g.gestures, 2, 4) ||
         !LoadAtlasResource(107, g.recline, 2, 2) ||
         !LoadAtlasResource(110, g.hanging, 1, 1) ||
@@ -1792,6 +1806,7 @@ bool LoadAtlas() {
             !LoadStyledAtlasResource(110,g.tuxedoHanging,g.hanging,1,1)||
             !LoadStyledAtlasResource(112,g.tuxedoSleepStyles,g.sleepStyles,2,2))return false;
     g.tuxedoArt.actions.standingHeight=g.characters[0].actions.standingHeight;
+    MemoryCheckpoint("tuxedo_atlases");
     if(!LoadStyledAtlasResource(101,g.oddEyeArt.base,g.characters[0].base,4,8,cat::Character::OddEye)||
             !LoadStyledAtlasResource(102,g.oddEyeArt.actions,g.characters[0].actions,4,8,cat::Character::OddEye)||
             !LoadStyledAtlasResource(105,g.oddEyeJumpTreat,g.jumpTreat,2,4,cat::Character::OddEye)||
@@ -1800,12 +1815,14 @@ bool LoadAtlas() {
             !LoadStyledAtlasResource(110,g.oddEyeHanging,g.hanging,1,1,cat::Character::OddEye)||
             !LoadStyledAtlasResource(112,g.oddEyeSleepStyles,g.sleepStyles,2,2,cat::Character::OddEye))return false;
     g.oddEyeArt.actions.standingHeight=g.characters[0].actions.standingHeight;
+    MemoryCheckpoint("odd_eye_atlases");
     if(!LoadAtlasResource(130,g.cursorParts,3,3,-1,130)||
             !LoadAtlasResource(131,g.tuxedoCursorParts,3,3,-1,130)||
             !LoadAtlasResource(132,g.oddEyeCursorParts,3,3,-1,130))return false;
     // Prewarm the ordinary110px idle display. Other DPI/growth buckets replace
     // at most one of two reusable entries; PNG decoding never happens here.
     if(!IdleProxySkin(g.characters[0].base,110)||!IdleProxySkin(g.tuxedoArt.base,110)||!IdleProxySkin(g.oddEyeArt.base,110))return false;
+    MemoryCheckpoint("atlases_done");
     return true;
 }
 void ReleaseAtlases() {
@@ -2575,6 +2592,24 @@ bool PrepareSkin(SpriteAtlas::Skin& skin, int frame, cat::deform::Joints& joints
     std::array<double*, 11> values{{&joints.leftEar, &joints.rightEar, &joints.headNod,
         &joints.frontLeft, &joints.frontRight, &joints.tailRaise, &joints.breath, &joints.crouch,
         &joints.pawReachX, &joints.pawReachY, &joints.pawAnchorX}};
+    if (skin.deformable && skin.deformed.size() != skin.source.size()) {
+        try {
+            const auto count = skin.source.size();
+            skin.deformed.assign(count, 0); skin.body.assign(count, 0); skin.head.assign(count, 0); skin.expression.assign(count, 0);
+        } catch (const std::bad_alloc&) {
+            skin.deformed.clear(); skin.body.clear(); skin.head.clear(); skin.expression.clear(); return false;
+        }
+        const auto wrap = [&](std::vector<std::uint32_t>& pixels) {
+            return std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
+                PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(pixels.data()));
+        };
+        skin.image = wrap(skin.deformed); skin.bodyImage = wrap(skin.body);
+        skin.headImage = wrap(skin.head); skin.expressionImage = wrap(skin.expression);
+        skin.valid = skin.partsValid = false;
+        if (skin.image->GetLastStatus() != Ok || skin.bodyImage->GetLastStatus() != Ok ||
+                skin.headImage->GetLastStatus() != Ok || skin.expressionImage->GetLastStatus() != Ok) return false;
+    }
+    if (skin.deformed.size() != skin.source.size() || skin.source.empty()) return false;
     std::array<int, 11> controls{};
     for (std::size_t i = 0; i < values.size(); ++i) {
         controls[i] = static_cast<int>(std::lround(*values[i] * 32));
@@ -5801,6 +5836,7 @@ void Tick() {
     g.prank.Tick(ticks);
     if (ticks >= g.nextMaintenance) {
         KeepOnWorkArea(); SyncNutrition(UtcNow()); UpdateTrayTip(); UpdateAutoQuiet(); g.nextMaintenance = ticks + 1500;
+        {static unsigned beats=0;if(++beats==20||beats==120)MemoryCheckpoint(beats==20?"running_30s":"running_180s");}
         if (!g.hidden) SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
     auditStep(0);
@@ -6895,6 +6931,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
         if (g.gdiplusToken) GdiplusShutdown(g.gdiplusToken);
         ReleaseMutex(g.instanceMutex); CloseHandle(g.instanceMutex); if (SUCCEEDED(com)) CoUninitialize(); return 2;
     }
+    MemoryCheckpoint("coats_ensured");
     WNDCLASSEXW wc{}; wc.cbSize = sizeof(wc); wc.style = CS_DBLCLKS; wc.lpfnWndProc = WindowProc; wc.hInstance = instance; wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.lpszClassName = kClass;
     RegisterClassExW(&wc);
     g.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
@@ -6921,6 +6958,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     g.perch.nextTry = g.lastTick + static_cast<ULONGLONG>(Random(30000, 60000));
     SetMotion(Motion::Idle, 5000); Speak(L"안녕. 오늘도 네 옆에 ♡", 4500);
     Render(); ShowWindow(g.window, SW_SHOWNOACTIVATE); RefreshAnimationTimer();
+    MemoryCheckpoint("first_frame");
     if (!SavePet()) UpdateMessage(L"고양이 기록을 저장할 수 없어요. 기록 폴더의 권한과 디스크 공간을 확인해 주세요. 지금은 정상 저장을 보장할 수 없어요.", kTitle, MB_OK | MB_ICONWARNING);
     if (!g.nutritionNotice.empty()) {
         if (g.restoredBackup) g.nutritionNotice += L" 성장 기록도 백업에서 복구했어요.";
