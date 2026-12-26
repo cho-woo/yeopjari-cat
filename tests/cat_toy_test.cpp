@@ -187,15 +187,21 @@ void BallRecoveryOwnsTheWholeCycle() {
     Session session;session.Start(Kind::Ball);session.ballPounceEnabled=true;
     CHECK(session.BallPounce());session.Set(Phase::Interact);session.authoredPhaseMs=5167;
     for(int tick=0;tick<310;++tick)CHECK(!session.Advance(1./60,true,true));
-    CHECK(session.Advance(1./60,true,true)&&session.phase==Phase::Rest&&session.rounds==0);
+    // Between strokes the cat stays on its feet and goes straight after the ball.
+    CHECK(session.Advance(1./60,true,true)&&session.phase==Phase::Approach&&session.rounds==1);
+    CHECK(!session.BallPounce());session.rounds=2;CHECK(session.BallPounce());
+    CHECK(session.BallStrength()>1.5);
+    // The last stroke sits down for a quiet rest before the toy waits.
+    session.rounds=3;session.Set(Phase::Interact);session.authoredPhaseMs=5167;
+    for(int tick=0;tick<310;++tick)CHECK(!session.Advance(1./60,true,true));
+    CHECK(session.Advance(1./60,true,true)&&session.phase==Phase::Rest&&session.rounds==3);
     // The host freezes this clock through the real walking outro. A delayed
     // presentation or pause cannot eat the quiet interval between stories.
     CHECK(!session.Advance(.2,false,true)&&session.elapsedMs==0);
     for(int tick=0;tick<53;++tick)CHECK(!session.Advance(1./60,true,true));
     CHECK(session.phase==Phase::Rest);
-    CHECK(session.Advance(1./60,true,true)&&session.phase==Phase::Approach&&session.rounds==1);
-    CHECK(!session.BallPounce());session.rounds=2;CHECK(session.BallPounce());
-    CHECK(session.BallStrength()>1.5);session.Cancel();CHECK(!session.ballPounceEnabled);
+    CHECK(session.Advance(1./60,true,true)&&session.phase==Phase::Wait&&session.rounds==4);
+    session.Cancel();CHECK(!session.ballPounceEnabled);
 }
 
 void ContainerPathsAndFeather() {
@@ -353,7 +359,7 @@ void AuthoredBoxExitHoldsBeforeTravel() {
     for(Kind kind:{Kind::PaperBag,Kind::Cushion,Kind::Ball}) {
         session.Start(kind);session.boxExitMs=1250;session.Set(Phase::Rest);
         session.elapsedMs=session.PhaseDuration();
-        CHECK(session.Advance(.001,true,true) && session.phase==(kind==Kind::Ball?Phase::Approach:Phase::Exit));
+        CHECK(session.Advance(.001,true,true) && session.phase==(kind==Kind::Ball?Phase::Wait:Phase::Exit));
     }
     session.Start(Kind::Box);session.boxExitMs=1250;session.Set(Phase::BoxExit);
     session.Cancel();
