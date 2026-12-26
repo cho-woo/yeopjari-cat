@@ -527,11 +527,15 @@ void UpdateLifeEvent(ULONGLONG ticks, double elapsed);
 std::size_t CharacterIndex(cat::Character character = g.preferences.character) {
     (void)character;return 0U; // Both coats share exactly the same geometry.
 }
+bool EnsureStyledCoat(cat::Character character);
 CharacterArt& CurrentArt(cat::Character character = g.preferences.character) {
+    // Styled coats are decoded on demand; a coat that cannot load draws as cream.
+    if(character!=cat::Character::Cream&&!EnsureStyledCoat(character))character=cat::Character::Cream;
     return character==cat::Character::OddEye?g.oddEyeArt:
         character==cat::Character::Tuxedo?g.tuxedoArt:g.characters[CharacterIndex(character)];
 }
 SpriteAtlas& CharacterAtlas(cat::Character character,SpriteAtlas& cream,SpriteAtlas& tuxedo) {
+    if(&cream!=&g.cursorParts&&character!=cat::Character::Cream&&!EnsureStyledCoat(character))return cream;
     if(character==cat::Character::OddEye) {
         if(&cream==&g.jumpTreat)return g.oddEyeJumpTreat;
         if(&cream==&g.gestures)return g.oddEyeGestures;
@@ -1645,8 +1649,51 @@ bool LoadCareSprites() {
 // Two pets can be visible. Keep only their two material sets resident, with a
 // complete action prewarm at explicit appearance/ownership changes. Rendering
 // never decodes PNGs or chooses a substitute coat. Descriptor geometry persists.
+// Tuxedo and odd-eye sprite sheets (body, actions, jumps, gestures, recline,
+// hanging, sleep) cost tens of MB each once decoded. Only coats on screen keep
+// them; EnsureStyledCoat reloads a coat the first time it is drawn again.
+std::array<int,3> styledCoatState{}; // 0 not loaded, 1 loaded, -1 failed
+SpriteAtlas::Skin* IdleProxySkin(SpriteAtlas& atlas,double displayedHeight);
+void ReleaseStyledCoat(cat::Character character) {
+    const bool odd=character==cat::Character::OddEye;
+    if(character==cat::Character::Cream)return;
+    auto& art=odd?g.oddEyeArt:g.tuxedoArt;
+    art.jointWalking.reset();art.walking.reset();art.base.Reset();art.actions.Reset();
+    for(auto* atlas:odd?std::array<SpriteAtlas*,5>{&g.oddEyeJumpTreat,&g.oddEyeGestures,&g.oddEyeRecline,&g.oddEyeHanging,&g.oddEyeSleepStyles}:
+            std::array<SpriteAtlas*,5>{&g.tuxedoJumpTreat,&g.tuxedoGestures,&g.tuxedoRecline,&g.tuxedoHanging,&g.tuxedoSleepStyles})
+        atlas->Reset();
+    styledCoatState[CareCoatIndex(character)]=0;
+}
+bool EnsureStyledCoat(cat::Character character) {
+    if(character==cat::Character::Cream)return true;
+    auto& state=styledCoatState[CareCoatIndex(character)];
+    if(state)return state>0;
+    const bool odd=character==cat::Character::OddEye;
+    auto& art=odd?g.oddEyeArt:g.tuxedoArt;
+    auto& cream=g.characters[0];
+    const bool loaded=cream.base.image&&g.jumpTreat.image&&
+        cat::styled_assets::ValidSet(cat::styled_assets::kStyledAtlases)&&
+        LoadStyledAtlasResource(101,art.base,cream.base,4,8,character)&&
+        LoadStyledAtlasResource(102,art.actions,cream.actions,4,8,character)&&
+        LoadStyledAtlasResource(105,odd?g.oddEyeJumpTreat:g.tuxedoJumpTreat,g.jumpTreat,2,4,character)&&
+        LoadStyledAtlasResource(106,odd?g.oddEyeGestures:g.tuxedoGestures,g.gestures,2,4,character)&&
+        LoadStyledAtlasResource(107,odd?g.oddEyeRecline:g.tuxedoRecline,g.recline,2,2,character)&&
+        LoadStyledAtlasResource(110,odd?g.oddEyeHanging:g.tuxedoHanging,g.hanging,1,1,character)&&
+        LoadStyledAtlasResource(112,odd?g.oddEyeSleepStyles:g.tuxedoSleepStyles,g.sleepStyles,2,2,character);
+    if(!loaded){ReleaseStyledCoat(character);state=-1;return false;}
+    art.actions.standingHeight=cream.actions.standingHeight;
+    state=1;
+    // Prewarm the ordinary 110px idle display, as LoadAtlas does for cream.
+    if(!IdleProxySkin(art.base,110)){ReleaseStyledCoat(character);state=-1;return false;}
+    return true;
+}
 bool EnsureCareCoats(cat::Character primary,cat::Character secondary=cat::Character::Cream) {
     std::array<bool,3> keep{};keep[CareCoatIndex(primary)]=true;keep[CareCoatIndex(secondary)]=true;
+    for(const auto character:{cat::Character::Tuxedo,cat::Character::OddEye}) {
+        if(!keep[CareCoatIndex(character)])ReleaseStyledCoat(character);
+        else if(styledCoatState[CareCoatIndex(character)]<0)styledCoatState[CareCoatIndex(character)]=0; // Retry after failure.
+        if(keep[CareCoatIndex(character)]&&!EnsureStyledCoat(character))return false;
+    }
     const auto characterFor=[](unsigned coat){return coat==2?cat::Character::OddEye:
         coat==1?cat::Character::Tuxedo:cat::Character::Cream;};
     for(unsigned coat=0;coat<3;++coat)if(!keep[coat])for(auto& item:g.careSprites) {
@@ -1797,31 +1844,17 @@ bool LoadAtlas() {
         g.extraStandingHeight[i] = std::max(g.jumpTreat.frames[i * 4 + 2].Height, g.jumpTreat.frames[i * 4 + 3].Height);
         g.gestureStandingHeight[i] = std::max(g.gestures.frames[i * 4].Height, g.gestures.frames[i * 4 + 1].Height);
     }
-    if(!cat::styled_assets::ValidSet(cat::styled_assets::kStyledAtlases)||
-            !LoadStyledAtlasResource(101,g.tuxedoArt.base,g.characters[0].base)||
-            !LoadStyledAtlasResource(102,g.tuxedoArt.actions,g.characters[0].actions)||
-            !LoadStyledAtlasResource(105,g.tuxedoJumpTreat,g.jumpTreat,2,4)||
-            !LoadStyledAtlasResource(106,g.tuxedoGestures,g.gestures,2,4)||
-            !LoadStyledAtlasResource(107,g.tuxedoRecline,g.recline,2,2)||
-            !LoadStyledAtlasResource(110,g.tuxedoHanging,g.hanging,1,1)||
-            !LoadStyledAtlasResource(112,g.tuxedoSleepStyles,g.sleepStyles,2,2))return false;
-    g.tuxedoArt.actions.standingHeight=g.characters[0].actions.standingHeight;
-    MemoryCheckpoint("tuxedo_atlases");
-    if(!LoadStyledAtlasResource(101,g.oddEyeArt.base,g.characters[0].base,4,8,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(102,g.oddEyeArt.actions,g.characters[0].actions,4,8,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(105,g.oddEyeJumpTreat,g.jumpTreat,2,4,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(106,g.oddEyeGestures,g.gestures,2,4,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(107,g.oddEyeRecline,g.recline,2,2,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(110,g.oddEyeHanging,g.hanging,1,1,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(112,g.oddEyeSleepStyles,g.sleepStyles,2,2,cat::Character::OddEye))return false;
-    g.oddEyeArt.actions.standingHeight=g.characters[0].actions.standingHeight;
-    MemoryCheckpoint("odd_eye_atlases");
+    // Tuxedo and odd-eye sheets load on demand (EnsureStyledCoat), so a coat
+    // that is not on screen never holds its decoded pixels.
+    styledCoatState={};
+    if(!cat::styled_assets::ValidSet(cat::styled_assets::kStyledAtlases))return false;
+    MemoryCheckpoint("shared_atlases");
     if(!LoadAtlasResource(130,g.cursorParts,3,3,-1,130)||
             !LoadAtlasResource(131,g.tuxedoCursorParts,3,3,-1,130)||
             !LoadAtlasResource(132,g.oddEyeCursorParts,3,3,-1,130))return false;
     // Prewarm the ordinary110px idle display. Other DPI/growth buckets replace
     // at most one of two reusable entries; PNG decoding never happens here.
-    if(!IdleProxySkin(g.characters[0].base,110)||!IdleProxySkin(g.tuxedoArt.base,110)||!IdleProxySkin(g.oddEyeArt.base,110))return false;
+    if(!IdleProxySkin(g.characters[0].base,110))return false;
     MemoryCheckpoint("atlases_done");
     return true;
 }
@@ -1841,6 +1874,7 @@ void ReleaseAtlases() {
     g.oddEyeJumpTreat.Reset();g.oddEyeGestures.Reset();g.oddEyeRecline.Reset();
     g.oddEyeHanging.Reset();g.oddEyeSleepStyles.Reset();
     g.cursorParts.Reset();g.tuxedoCursorParts.Reset();g.oddEyeCursorParts.Reset();
+    styledCoatState={};
 }
 
 UINT MonitorDpi(HMONITOR monitor) {
