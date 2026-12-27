@@ -222,11 +222,14 @@ struct SpriteAtlas {
         std::vector<std::uint32_t> cursorPixels;
         std::unique_ptr<Bitmap> cursorImage;
         bool valid = false, partsValid = false;
+        // Joint-animated cells get their four work buffers on first use, so a
+        // coat that is loaded but never shown keeps only its source pixels.
+        bool deformable = false;
         void Reset() {
             sourceImage.reset();image.reset();bodyImage.reset();headImage.reset();expressionImage.reset();
             cursorImage.reset();cursorPixels.clear();cursorParts={};
             source.clear();deformed.clear();body.clear();head.clear();expression.clear();
-            width=height=groundInset=0;controls={};valid=partsValid=false;
+            width=height=groundInset=0;controls={};valid=partsValid=deformable=false;
         }
     };
     std::array<Skin, 32> skins;
@@ -524,11 +527,15 @@ void UpdateLifeEvent(ULONGLONG ticks, double elapsed);
 std::size_t CharacterIndex(cat::Character character = g.preferences.character) {
     (void)character;return 0U; // Both coats share exactly the same geometry.
 }
+bool EnsureStyledCoat(cat::Character character);
 CharacterArt& CurrentArt(cat::Character character = g.preferences.character) {
+    // Styled coats are decoded on demand; a coat that cannot load draws as cream.
+    if(character!=cat::Character::Cream&&!EnsureStyledCoat(character))character=cat::Character::Cream;
     return character==cat::Character::OddEye?g.oddEyeArt:
         character==cat::Character::Tuxedo?g.tuxedoArt:g.characters[CharacterIndex(character)];
 }
 SpriteAtlas& CharacterAtlas(cat::Character character,SpriteAtlas& cream,SpriteAtlas& tuxedo) {
+    if(&cream!=&g.cursorParts&&character!=cat::Character::Cream&&!EnsureStyledCoat(character))return cream;
     if(character==cat::Character::OddEye) {
         if(&cream==&g.jumpTreat)return g.oddEyeJumpTreat;
         if(&cream==&g.gestures)return g.oddEyeGestures;
@@ -1313,16 +1320,7 @@ bool LoadAtlasResource(int resourceId, SpriteAtlas& sheet, int columns = 4, int 
             if (skin.sourceImage->GetLastStatus() != Ok) { atlas->UnlockBits(&data); return false; }
         }
         if (!needsSkin || kind==130) continue; // Parts retain only the reusable source pixels.
-        skin.deformed.resize(skin.source.size());
-        skin.body.resize(skin.source.size()); skin.head.resize(skin.source.size()); skin.expression.resize(skin.source.size());
-        skin.expressionImage = std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
-            PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(skin.expression.data()));
-        skin.image = std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
-            PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(skin.deformed.data()));
-        skin.bodyImage = std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
-            PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(skin.body.data()));
-        skin.headImage = std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
-            PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(skin.head.data()));
+        skin.deformable = true; // Work buffers are allocated by PrepareSkin on first use.
     }
     atlas->UnlockBits(&data);
     if(kind==130) {atlas.reset();if(stream){stream->Release();stream=nullptr;}}
@@ -1651,8 +1649,51 @@ bool LoadCareSprites() {
 // Two pets can be visible. Keep only their two material sets resident, with a
 // complete action prewarm at explicit appearance/ownership changes. Rendering
 // never decodes PNGs or chooses a substitute coat. Descriptor geometry persists.
+// Tuxedo and odd-eye sprite sheets (body, actions, jumps, gestures, recline,
+// hanging, sleep) cost tens of MB each once decoded. Only coats on screen keep
+// them; EnsureStyledCoat reloads a coat the first time it is drawn again.
+std::array<int,3> styledCoatState{}; // 0 not loaded, 1 loaded, -1 failed
+SpriteAtlas::Skin* IdleProxySkin(SpriteAtlas& atlas,double displayedHeight);
+void ReleaseStyledCoat(cat::Character character) {
+    const bool odd=character==cat::Character::OddEye;
+    if(character==cat::Character::Cream)return;
+    auto& art=odd?g.oddEyeArt:g.tuxedoArt;
+    art.jointWalking.reset();art.walking.reset();art.base.Reset();art.actions.Reset();
+    for(auto* atlas:odd?std::array<SpriteAtlas*,5>{&g.oddEyeJumpTreat,&g.oddEyeGestures,&g.oddEyeRecline,&g.oddEyeHanging,&g.oddEyeSleepStyles}:
+            std::array<SpriteAtlas*,5>{&g.tuxedoJumpTreat,&g.tuxedoGestures,&g.tuxedoRecline,&g.tuxedoHanging,&g.tuxedoSleepStyles})
+        atlas->Reset();
+    styledCoatState[CareCoatIndex(character)]=0;
+}
+bool EnsureStyledCoat(cat::Character character) {
+    if(character==cat::Character::Cream)return true;
+    auto& state=styledCoatState[CareCoatIndex(character)];
+    if(state)return state>0;
+    const bool odd=character==cat::Character::OddEye;
+    auto& art=odd?g.oddEyeArt:g.tuxedoArt;
+    auto& cream=g.characters[0];
+    const bool loaded=cream.base.image&&g.jumpTreat.image&&
+        cat::styled_assets::ValidSet(cat::styled_assets::kStyledAtlases)&&
+        LoadStyledAtlasResource(101,art.base,cream.base,4,8,character)&&
+        LoadStyledAtlasResource(102,art.actions,cream.actions,4,8,character)&&
+        LoadStyledAtlasResource(105,odd?g.oddEyeJumpTreat:g.tuxedoJumpTreat,g.jumpTreat,2,4,character)&&
+        LoadStyledAtlasResource(106,odd?g.oddEyeGestures:g.tuxedoGestures,g.gestures,2,4,character)&&
+        LoadStyledAtlasResource(107,odd?g.oddEyeRecline:g.tuxedoRecline,g.recline,2,2,character)&&
+        LoadStyledAtlasResource(110,odd?g.oddEyeHanging:g.tuxedoHanging,g.hanging,1,1,character)&&
+        LoadStyledAtlasResource(112,odd?g.oddEyeSleepStyles:g.tuxedoSleepStyles,g.sleepStyles,2,2,character);
+    if(!loaded){ReleaseStyledCoat(character);state=-1;return false;}
+    art.actions.standingHeight=cream.actions.standingHeight;
+    state=1;
+    // Prewarm the ordinary 110px idle display, as LoadAtlas does for cream.
+    if(!IdleProxySkin(art.base,110)){ReleaseStyledCoat(character);state=-1;return false;}
+    return true;
+}
 bool EnsureCareCoats(cat::Character primary,cat::Character secondary=cat::Character::Cream) {
     std::array<bool,3> keep{};keep[CareCoatIndex(primary)]=true;keep[CareCoatIndex(secondary)]=true;
+    for(const auto character:{cat::Character::Tuxedo,cat::Character::OddEye}) {
+        if(!keep[CareCoatIndex(character)])ReleaseStyledCoat(character);
+        else if(styledCoatState[CareCoatIndex(character)]<0)styledCoatState[CareCoatIndex(character)]=0; // Retry after failure.
+        if(keep[CareCoatIndex(character)]&&!EnsureStyledCoat(character))return false;
+    }
     const auto characterFor=[](unsigned coat){return coat==2?cat::Character::OddEye:
         coat==1?cat::Character::Tuxedo:cat::Character::Cream;};
     for(unsigned coat=0;coat<3;++coat)if(!keep[coat])for(auto& item:g.careSprites) {
@@ -1743,8 +1784,27 @@ SpriteAtlas::Skin* IdleProxySkin(SpriteAtlas& atlas,double displayedHeight) {
     return &skin;
 }
 
+// Diagnostic only: when YEOPJARI_MEMORY_TRACE names a file, each startup stage
+// appends its private and working-set bytes there. Off (no file I/O) otherwise.
+void MemoryCheckpoint(const char* stage) {
+    static const std::wstring path=[]{wchar_t buffer[MAX_PATH]{};
+        const auto n=GetEnvironmentVariableW(L"YEOPJARI_MEMORY_TRACE",buffer,MAX_PATH);
+        return n&&n<MAX_PATH?std::wstring(buffer):std::wstring();}();
+    if(path.empty())return;
+    struct Counters {DWORD cb,faults;SIZE_T peakWorking,working,peakPaged,paged,peakNonPaged,nonPaged,pagefile,peakPagefile,privateUsage;} c{};
+    using Read=BOOL(WINAPI*)(HANDLE,Counters*,DWORD);
+    static auto read=reinterpret_cast<Read>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"K32GetProcessMemoryInfo"));
+    c.cb=sizeof(c);if(!read||!read(GetCurrentProcess(),&c,sizeof(c)))return;
+    if(FILE* f=_wfopen(path.c_str(),L"a")){
+        std::fprintf(f,"%s private_mb=%.1f working_mb=%.1f peak_working_mb=%.1f\n",stage,
+            c.privateUsage/1048576.0,c.working/1048576.0,c.peakWorking/1048576.0);
+        std::fclose(f);
+    }
+}
 bool LoadAtlas() {
+    MemoryCheckpoint("load_start");
     if(!LoadCareSprites())return false;
+    MemoryCheckpoint("care_sprites");
     // Prepare the empty prop once from the supplied box drawing. Its outline
     // overlaps the seated cat, so a rectangular crop alone would retain fur.
     // Source PNG bytes remain unchanged; this is a cached rendering layer.
@@ -1775,6 +1835,7 @@ bool LoadAtlas() {
         // The relaxed sitting pose is the size reference across a character's sheets.
         art.actions.standingHeight = std::max(1, art.actions.frames[6].Height);
     }
+    MemoryCheckpoint("cream_atlases");
     if (!LoadAtlasResource(105, g.jumpTreat, 2, 4) || !LoadAtlasResource(106, g.gestures, 2, 4) ||
         !LoadAtlasResource(107, g.recline, 2, 2) ||
         !LoadAtlasResource(110, g.hanging, 1, 1) ||
@@ -1783,29 +1844,18 @@ bool LoadAtlas() {
         g.extraStandingHeight[i] = std::max(g.jumpTreat.frames[i * 4 + 2].Height, g.jumpTreat.frames[i * 4 + 3].Height);
         g.gestureStandingHeight[i] = std::max(g.gestures.frames[i * 4].Height, g.gestures.frames[i * 4 + 1].Height);
     }
-    if(!cat::styled_assets::ValidSet(cat::styled_assets::kStyledAtlases)||
-            !LoadStyledAtlasResource(101,g.tuxedoArt.base,g.characters[0].base)||
-            !LoadStyledAtlasResource(102,g.tuxedoArt.actions,g.characters[0].actions)||
-            !LoadStyledAtlasResource(105,g.tuxedoJumpTreat,g.jumpTreat,2,4)||
-            !LoadStyledAtlasResource(106,g.tuxedoGestures,g.gestures,2,4)||
-            !LoadStyledAtlasResource(107,g.tuxedoRecline,g.recline,2,2)||
-            !LoadStyledAtlasResource(110,g.tuxedoHanging,g.hanging,1,1)||
-            !LoadStyledAtlasResource(112,g.tuxedoSleepStyles,g.sleepStyles,2,2))return false;
-    g.tuxedoArt.actions.standingHeight=g.characters[0].actions.standingHeight;
-    if(!LoadStyledAtlasResource(101,g.oddEyeArt.base,g.characters[0].base,4,8,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(102,g.oddEyeArt.actions,g.characters[0].actions,4,8,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(105,g.oddEyeJumpTreat,g.jumpTreat,2,4,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(106,g.oddEyeGestures,g.gestures,2,4,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(107,g.oddEyeRecline,g.recline,2,2,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(110,g.oddEyeHanging,g.hanging,1,1,cat::Character::OddEye)||
-            !LoadStyledAtlasResource(112,g.oddEyeSleepStyles,g.sleepStyles,2,2,cat::Character::OddEye))return false;
-    g.oddEyeArt.actions.standingHeight=g.characters[0].actions.standingHeight;
+    // Tuxedo and odd-eye sheets load on demand (EnsureStyledCoat), so a coat
+    // that is not on screen never holds its decoded pixels.
+    styledCoatState={};
+    if(!cat::styled_assets::ValidSet(cat::styled_assets::kStyledAtlases))return false;
+    MemoryCheckpoint("shared_atlases");
     if(!LoadAtlasResource(130,g.cursorParts,3,3,-1,130)||
             !LoadAtlasResource(131,g.tuxedoCursorParts,3,3,-1,130)||
             !LoadAtlasResource(132,g.oddEyeCursorParts,3,3,-1,130))return false;
     // Prewarm the ordinary110px idle display. Other DPI/growth buckets replace
     // at most one of two reusable entries; PNG decoding never happens here.
-    if(!IdleProxySkin(g.characters[0].base,110)||!IdleProxySkin(g.tuxedoArt.base,110)||!IdleProxySkin(g.oddEyeArt.base,110))return false;
+    if(!IdleProxySkin(g.characters[0].base,110))return false;
+    MemoryCheckpoint("atlases_done");
     return true;
 }
 void ReleaseAtlases() {
@@ -1824,6 +1874,7 @@ void ReleaseAtlases() {
     g.oddEyeJumpTreat.Reset();g.oddEyeGestures.Reset();g.oddEyeRecline.Reset();
     g.oddEyeHanging.Reset();g.oddEyeSleepStyles.Reset();
     g.cursorParts.Reset();g.tuxedoCursorParts.Reset();g.oddEyeCursorParts.Reset();
+    styledCoatState={};
 }
 
 UINT MonitorDpi(HMONITOR monitor) {
@@ -2575,6 +2626,24 @@ bool PrepareSkin(SpriteAtlas::Skin& skin, int frame, cat::deform::Joints& joints
     std::array<double*, 11> values{{&joints.leftEar, &joints.rightEar, &joints.headNod,
         &joints.frontLeft, &joints.frontRight, &joints.tailRaise, &joints.breath, &joints.crouch,
         &joints.pawReachX, &joints.pawReachY, &joints.pawAnchorX}};
+    if (skin.deformable && skin.deformed.size() != skin.source.size()) {
+        try {
+            const auto count = skin.source.size();
+            skin.deformed.assign(count, 0); skin.body.assign(count, 0); skin.head.assign(count, 0); skin.expression.assign(count, 0);
+        } catch (const std::bad_alloc&) {
+            skin.deformed.clear(); skin.body.clear(); skin.head.clear(); skin.expression.clear(); return false;
+        }
+        const auto wrap = [&](std::vector<std::uint32_t>& pixels) {
+            return std::make_unique<Bitmap>(skin.width, skin.height, skin.width * 4,
+                PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(pixels.data()));
+        };
+        skin.image = wrap(skin.deformed); skin.bodyImage = wrap(skin.body);
+        skin.headImage = wrap(skin.head); skin.expressionImage = wrap(skin.expression);
+        skin.valid = skin.partsValid = false;
+        if (skin.image->GetLastStatus() != Ok || skin.bodyImage->GetLastStatus() != Ok ||
+                skin.headImage->GetLastStatus() != Ok || skin.expressionImage->GetLastStatus() != Ok) return false;
+    }
+    if (skin.deformed.size() != skin.source.size() || skin.source.empty()) return false;
     std::array<int, 11> controls{};
     for (std::size_t i = 0; i < values.size(); ++i) {
         controls[i] = static_cast<int>(std::lround(*values[i] * 32));
@@ -5801,6 +5870,7 @@ void Tick() {
     g.prank.Tick(ticks);
     if (ticks >= g.nextMaintenance) {
         KeepOnWorkArea(); SyncNutrition(UtcNow()); UpdateTrayTip(); UpdateAutoQuiet(); g.nextMaintenance = ticks + 1500;
+        {static unsigned beats=0;if(++beats==20||beats==120)MemoryCheckpoint(beats==20?"running_30s":"running_180s");}
         if (!g.hidden) SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
     auditStep(0);
@@ -6895,6 +6965,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
         if (g.gdiplusToken) GdiplusShutdown(g.gdiplusToken);
         ReleaseMutex(g.instanceMutex); CloseHandle(g.instanceMutex); if (SUCCEEDED(com)) CoUninitialize(); return 2;
     }
+    MemoryCheckpoint("coats_ensured");
     WNDCLASSEXW wc{}; wc.cbSize = sizeof(wc); wc.style = CS_DBLCLKS; wc.lpfnWndProc = WindowProc; wc.hInstance = instance; wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.lpszClassName = kClass;
     RegisterClassExW(&wc);
     g.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
@@ -6921,6 +6992,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     g.perch.nextTry = g.lastTick + static_cast<ULONGLONG>(Random(30000, 60000));
     SetMotion(Motion::Idle, 5000); Speak(L"안녕. 오늘도 네 옆에 ♡", 4500);
     Render(); ShowWindow(g.window, SW_SHOWNOACTIVATE); RefreshAnimationTimer();
+    MemoryCheckpoint("first_frame");
     if (!SavePet()) UpdateMessage(L"고양이 기록을 저장할 수 없어요. 기록 폴더의 권한과 디스크 공간을 확인해 주세요. 지금은 정상 저장을 보장할 수 없어요.", kTitle, MB_OK | MB_ICONWARNING);
     if (!g.nutritionNotice.empty()) {
         if (g.restoredBackup) g.nutritionNotice += L" 성장 기록도 백업에서 복구했어요.";

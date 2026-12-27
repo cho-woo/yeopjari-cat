@@ -175,9 +175,11 @@ struct Session {
         case Phase::Enter: Set(Phase::Interact); break;
         case Phase::Interact:
             if (kind == Kind::Ball) {
-                // Every stroke owns its entire source recovery. Then the real
-                // walking outro seats the cat before a quiet interval starts.
-                Set(Phase::Rest);
+                // Every stroke owns its entire source recovery. Between strokes
+                // the cat keeps its standing side stance and walks straight on
+                // after the ball; only the last stroke sits down to rest.
+                if (rounds + 1 < 4) { ++rounds; Set(Phase::Approach); }
+                else Set(Phase::Rest);
             } else if (kind == Kind::FishingRod) {
                 ++rounds;
                 Set(rounds < 4 ? Phase::Approach : Phase::Wait);
@@ -185,7 +187,7 @@ struct Session {
             else Set(Phase::Rest);
             break;
         case Phase::Rest:
-            if(kind==Kind::Ball){++rounds;Set(rounds<4?Phase::Approach:Phase::Wait);break;}
+            if(kind==Kind::Ball){++rounds;Set(Phase::Wait);break;}
             [[fallthrough]];
         case Phase::Sleep:
             Set(kind==Kind::Box && std::isfinite(boxExitMs) && boxExitMs>0 ? Phase::BoxExit : Phase::Exit);
