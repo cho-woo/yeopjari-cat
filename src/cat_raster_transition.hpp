@@ -151,13 +151,14 @@ public:
         const auto a=Reduce(from),b=Reduce(to);forward_=Match(a,b);backward_=Match(b,a);
         mismatch_=std::max(Unexplained(a,b,forward_),Unexplained(b,a,backward_));
         const auto mass=[](const Image& image) {
-            double weight=0,x=0;
+            double weight=0,x=0,y=0;
             for(int row=0;row<image.h;++row)for(int col=0;col<image.w;++col) {
-                const double alpha=image.p[row*image.w+col][3];weight+=alpha;x+=col*alpha;
+                const double alpha=image.p[row*image.w+col][3];weight+=alpha;x+=col*alpha;y+=row*alpha;
             }
-            return weight>0?float(x/weight):0.f;
+            return weight>0?Point{float(x/weight),float(y/weight)}:Point{};
         };
-        shift_={(mass(a)-mass(b))*float(right_-left_)/a.w,0};
+        const auto before=mass(a),after=mass(b);
+        shift_={(before.x-after.x)*float(right_-left_)/a.w,(before.y-after.y)*float(bottom_-top_)/a.h};
         for(auto* field:{&forward_,&backward_})for(auto& p:*field) {
             p.x*=float(right_-left_)/a.w;p.y*=float(bottom_-top_)/a.h;
         }
@@ -169,17 +170,17 @@ public:
     // drawing toward the other smears its face.
     static constexpr float Soft=.15f,Unregistered=.34f;
     // For two poses that cannot be registered: the new drawing alone, whole
-    // and unwarped, easing sideways from where the old one's weight was. No
-    // second face and no bent head can appear.
+    // and unwarped, travelling from where the old one's weight was to its own
+    // place. No second face and no bent head can appear, and a pose drawn
+    // elsewhere in the frame (sitting, then hanging) does not jump there.
     bool RenderRigid(const unsigned char* from,const unsigned char* to,unsigned char* output,int w,int h,
                      double fraction) const {
         if(!ready_||w!=width_||h!=height_||!from||!to||!output)return false;
         const float t=float(std::clamp(fraction,0.,1.));
         if(t==0){std::copy(from,from+std::size_t(w)*h*4,output);return true;}
-        const float limit=.1f*float(right_-left_);
-        const float dx=std::clamp(shift_.x,-limit,limit)*(1-t)*(1-t);
-        if(std::abs(dx)<.05f){std::copy(to,to+std::size_t(w)*h*4,output);return true;}
-        Translate(to,output,w,h,dx,0);
+        const float ease=(1-t)*(1-t),dx=shift_.x*ease,dy=shift_.y*ease;
+        if(std::max(std::abs(dx),std::abs(dy))<.05f){std::copy(to,to+std::size_t(w)*h*4,output);return true;}
+        Translate(to,output,w,h,dx,dy);
         return true;
     }
     bool Render(const unsigned char* from,const unsigned char* to,unsigned char* output,int w,int h,double fraction) const {
