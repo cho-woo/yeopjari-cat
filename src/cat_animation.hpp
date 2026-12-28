@@ -295,6 +295,15 @@ public:
     bool AuthoredConfigured() const { return authoredCycle_.Configured(); }
     double AuthoredPhase() const { return authoredCycle_.Phase(); }
     bool SetAuthoredPhase(double phase) {return authoredCycle_.SetPhase(phase);}
+    // Lengths of the run film's filmed acceleration and deceleration, and the
+    // loop fractions each arrives at. Zero lengths keep an immediate switch.
+    bool ConfigureAuthoredShift(std::uint64_t enterMs,std::uint64_t exitMs,double runArrival,double walkArrival) {
+        return authoredCycle_.ConfigureShift(enterMs/1000.,exitMs/1000.,runArrival,walkArrival);
+    }
+    bool AuthoredShifting() const {return authoredCycle_.Shifting();}
+    bool AuthoredShiftToRun() const {return authoredCycle_.ShiftToRun();}
+    std::uint64_t AuthoredShiftMs() const {return static_cast<std::uint64_t>(authoredCycle_.ShiftSeconds()*1000);}
+    void BeginAuthoredShift(bool toRun) {authoredCycle_.BeginShift(toRun);}
     cat::authored_locomotion::Mode AuthoredMode() const { return authoredCycle_.CurrentMode(); }
     double AuthoredStride() const { return authoredCycle_.Stride(); }
     unsigned AuthoredStandingFrame() const {return standingFrame_;}
@@ -357,6 +366,13 @@ inline bool ApplyAuthoredLocomotion(Pose& pose,Motion displayed,const Locomotion
     // The registered program maps this fraction to its actual source playlist
     // (currently eight Walk and eight Run drawings). Elapsed time never steps
     // a blocked cat, and extra frames are never invented by interpolation.
+    if(locomotion.AuthoredShifting()) {
+        // Between the two loops the run film's own acceleration or
+        // deceleration is shown on its recorded clock.
+        options.stage=locomotion.AuthoredShiftToRun()?cat::sprite_sequence::Stage::Entering:
+            cat::sprite_sequence::Stage::Exiting;
+        AttachSprite(pose,cat::sprite_sequence::Clip::Run,locomotion.AuthoredShiftMs(),options);
+    } else
     AttachSprite(pose,AuthoredLocomotionClip(locomotion),0,options);
     UseAuthoredSprite(pose);
     pose.originalWalk=pose.jointWalk=pose.walkingRig=false;

@@ -49,5 +49,28 @@ int main() {
         assert(std::abs(cx/mass-(43.5+i))<1.5);
         assert(std::abs(cy/mass-(46.5-i))<1.5);
     }
-    std::cout<<"Registered boundary morph: exact endpoints, continuous attached patches, opaque torso, alpha bounds and reset passed\n";
+    // Two drawings of one pose register; two different stances do not, and
+    // are then shown one at a time: never a mix of both.
+    using Morph=cat::raster_transition::RegisteredMorph;
+    assert(morph.Prepare(a.data(),b.data(),W,H)&&morph.Mismatch()<Morph::Soft);
+    Image tall(a.size());
+    for(int y=8;y<90;++y)for(int x=40;x<58;++x) {
+        auto* q=&tall[(y*W+x)*4];q[0]=40;q[1]=60;q[2]=200;q[3]=255;
+    }
+    assert(morph.Prepare(a.data(),tall.data(),W,H)&&morph.Mismatch()>Morph::Unregistered);
+    assert(morph.RenderRigid(a.data(),tall.data(),out.data(),W,H,0)&&out==a);
+    assert(morph.RenderRigid(a.data(),tall.data(),out.data(),W,H,1)&&out==tall);
+    for(unsigned i=1;i<20;++i) {
+        assert(morph.RenderRigid(a.data(),tall.data(),out.data(),W,H,i/20.));
+        for(std::size_t p=0;p<out.size();p+=4) {
+            assert(out[p]<=out[p+3]&&out[p+1]<=out[p+3]&&out[p+2]<=out[p+3]);
+            // Only the new drawing's colours: none of the old one's grey body.
+            if(out[p+3]==255)assert(out[p]==40&&out[p+1]==60&&out[p+2]==200);
+        }
+        std::size_t opaque=0;
+        for(std::size_t p=3;p<out.size();p+=4)opaque+=out[p]==255;
+        assert(opaque>=82u*17&&opaque<=82u*18); // Whole, neither stretched nor torn.
+    }
+    morph.Reset();assert(morph.Mismatch()==0&&!morph.RenderRigid(a.data(),tall.data(),out.data(),W,H,.5));
+    std::cout<<"Registered boundary morph: exact endpoints, continuous attached patches, opaque torso, alpha bounds, unregistered stances and reset passed\n";
 }

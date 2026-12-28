@@ -18,6 +18,7 @@
 #include "cat_running_jump.hpp"
 #include "cat_running_turn.hpp"
 #include "video_action_contacts.generated.hpp"
+#include "cat_registration.hpp"
 #include "cat_motion_gate.hpp"
 #include "cat_pose_transition.hpp"
 #include "cat_video_ground_bridge.hpp"
@@ -399,6 +400,13 @@ public:
             FinishSocial(c);
         }
         if(!furniture.Owned())AdvanceRandomZoomies(c,before,landingRecovery);
+        // A stroll that would end within a body's width of the first cat goes
+        // on a little further: two cats seated on one spot hide one another.
+        if(c.ticks>=nextDecision_ && motion_==cat::animation::Motion::Walk && interaction_==Interaction::None &&
+                !furniture.Owned() && crowdHolds_<10 && c.primaryVisible && before.grounded && c.primary.grounded &&
+                std::isfinite(c.primary.x) && std::abs(before.lift-c.primary.lift)<=8 && std::abs(before.x-c.primary.x)<72) {
+            nextDecision_=c.ticks+400;++crowdHolds_;
+        }
         if(!furniture.Owned() && !ballPlaying_ && !keyboardActive_ && !cursor_.Active() && actionClip_==cat::sprite_sequence::Clip::None && !wallApproaching_ && !runningTurn_.Active() && !randomZoomies_.Active() && !landingRecovery && before.grounded && !waitingForStop_ && !jumpPending_ && interaction_==Interaction::None &&
                 c.ticks>=nextDecision_ && !AuthoredCareHolding(c.ticks)) {
             const bool continuation=storyActive_ && !quietActive_ && brain_->HasContinuation();
@@ -527,11 +535,20 @@ public:
                 cat::species::ProfileFor(state_->preferences.character).movementSpeedMultiplier/growth;
             gait_.ConfigureAuthoredStrides(walk->stridePixels*visual.bodyWidth,run->stridePixels*visual.bodyWidth,
                 walk->standingFrame,hint);
+            // Keyboard play times the same films itself, against its own motor.
+            const bool filmed=!keyboardActive_&&run->program.stepCount;
+            const auto character=static_cast<unsigned>(state_->preferences.character);
+            gait_.ConfigureAuthoredShift(filmed?cat::sprite_sequence::Duration(run->program,run->program.intro):0,
+                filmed?cat::sprite_sequence::Duration(run->program,run->program.outro):0,
+                cat::registration::RunArrivalPhase(character),cat::video_actions::GaitArrivalPhase(character,false));
         }
         gait_.Advance(walking,stride/std::max(.1,cat::GrowthScale(state_->pet.bornUtc,state_->pet.updatedUtc)),
             c.elapsedSeconds,rendered.grounded);
-        if(groundArtBridge_.ConsumeLoopReady())gait_.SetAuthoredPhase(walk&&walk->frameCount==229?
-            cat::video_actions::WalkBoundaryPhase(static_cast<unsigned>(state_->preferences.character),groundArtBridge_.LoopFromReversedExit()):0);
+        if(groundArtBridge_.ConsumeLoopReady()) {
+            gait_.SetAuthoredPhase(walk&&walk->frameCount==229?
+                cat::video_actions::WalkBoundaryPhase(static_cast<unsigned>(state_->preferences.character),groundArtBridge_.LoopFromReversedExit()):0);
+            if(gait_.AuthoredMode()==cat::authored_locomotion::Mode::Run)gait_.BeginAuthoredShift(true);
+        }
         UpdateCursorContact(c);
         UpdateBallContact(c);
         state_->pet.position=std::clamp((after.x-minX_)/(maxX_-minX_),0.0,1.0);
@@ -867,6 +884,7 @@ private:
     Context lastContext_;
     cat::animation::Motion motion_=cat::animation::Motion::Idle;
     cat::animation::Motion walkingMotion_=cat::animation::Motion::Walk;
+    unsigned crowdHolds_=0;
     cat::feeding::FoodKind feedingKind_=cat::feeding::FoodKind::Meal;
     Interaction interaction_=Interaction::None,event_=Interaction::None;
     unsigned pairRound_=0;
@@ -907,7 +925,7 @@ private:
             physical.grounded && std::abs(physical.velocityX-physical.supportVelocityX)<=2;
     }
     void BeginQuiet(std::uint64_t ticks) {
-        storyActive_=false;quietActive_=true;
+        storyActive_=false;quietActive_=true;crowdHolds_=0;
         SetMotion(cat::animation::Motion::Idle,ticks,
             cat::behavior::Brain::NeutralRestDuration(static_cast<std::uint32_t>(Random()*4294967295.0)),0);
         // A second Idle can keep the same drawing; this rest still has a new
