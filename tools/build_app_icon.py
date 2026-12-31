@@ -4,7 +4,7 @@
   build_app_icon.py SOURCE.png [--android RES_DIR] [--store ICON.png] [--ico APP.ico]
 
 One canvas is one Android adaptive-icon layer: 108 dp drawn at 10 px per dp. Launchers show
-the middle 72 dp and may slide the layers under their mask, so the body runs on past the edge.
+the middle 72 dp and may slide the layers under their mask, so the cat stays inside that middle.
 """
 import argparse
 from pathlib import Path
@@ -13,19 +13,17 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 LAYER, VISIBLE = 1080, 720
-SCALE = 0.67                # source pixels to canvas pixels
-HEAD, SEAT = (545, 480), (552, 542)  # head centre in the source, and where it sits on the canvas
-BLEED = 400                 # source pixels to continue the cut body to the right and below
-TOP, BOTTOM = (143, 190, 255), (104, 132, 246)
+SCALE = 0.70                # source pixels to canvas pixels
+HEAD, SEAT = (512, 500), (540, 545)  # head centre in the source, and where it sits on the canvas
+TOP, BOTTOM = (255, 176, 186), (255, 126, 150)
 
 
 def foreground(source):
-    art = np.pad(np.array(Image.open(source).convert('RGBA')), ((0, BLEED), (0, BLEED), (0, 0)), mode='edge')
-    cat = Image.fromarray(art).convert('RGBa')
+    cat = Image.open(source).convert('RGBA').convert('RGBa')
     cat = cat.resize((round(cat.width * SCALE), round(cat.height * SCALE)), Image.LANCZOS).convert('RGBA')
     at = tuple(round(s - h * SCALE) for s, h in zip(SEAT, HEAD))
     placed = Image.new('RGBA', (LAYER, LAYER))
-    placed.alpha_composite(cat.crop((0, 0, LAYER - at[0], LAYER - at[1])), at)
+    placed.alpha_composite(cat, at)
     shade = Image.new('RGBA', (LAYER, LAYER), (70, 40, 60, 0))
     shade.putalpha(placed.getchannel('A').filter(ImageFilter.GaussianBlur(16)).point(lambda v: int(v * .22)))
     layer = Image.new('RGBA', (LAYER, LAYER))
