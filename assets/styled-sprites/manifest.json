@@ -3336,9 +3336,9 @@
       "source": "c8-r119.png",
       "image_width": 2560,
       "image_height": 4160,
-      "sha256": "f9203a7c11fb3bfba85864a394e155f0c8248b46216fbbf959412fe382d89bf2",
+      "sha256": "24e5738317f3f13b8b188a962859c87be824fd67ed1f84ccd7f9a71228b5d3e9",
       "base_source": "assets/video-actions/cream-jump.png",
-      "base_sha256": "e26f894717217e14340a673b74f1b01f96001859181a851edfa57b554020edc5",
+      "base_sha256": "507c98e688da09464a5fd6e99f59afc7c7d61a8760460c4d32027270523edf13",
       "reference_height": 96,
       "anchors": [
         [
@@ -3749,9 +3749,9 @@
       "source": "c8-r400.png",
       "image_width": 2560,
       "image_height": 9280,
-      "sha256": "341ca8a95a5e9f66a5a9222d16885b2a89d3fa797bbb9459d857f4cbd1151800",
+      "sha256": "06a104a2d48acc00b41de3a3eed66dc579dfde0a3fa3cbef934a7f15235764f7",
       "base_source": "assets/video-actions/cream-walk.png",
-      "base_sha256": "ee0cc0ec4d3e548ec089cb5df678f508f048ed0e7f194c800b17ff3c6e3164de",
+      "base_sha256": "6a114aec30ed962849a17c82075f054b341c2db6bc68caee0b334f2185477163",
       "reference_height": 96,
       "anchors": [
         [
@@ -6261,7 +6261,7 @@
       "source": "c8-r432.png",
       "image_width": 2560,
       "image_height": 4160,
-      "sha256": "dc6790325b387528254d054bc05dfd787f9a7f81f5eeaa8abf365c52d0a0a9b4",
+      "sha256": "1f61583bea9b98c8e25a8cf7ffa1bf02bfb5b88339481a85e4484349fb47af59",
       "base_source": "assets/video-actions/cream-brake.png",
       "base_sha256": "d721f79d7f5363ff6b19bc17fd803b064b8e7b27cc46993bb8f8324eb001196a",
       "reference_height": 96,
@@ -17215,9 +17215,9 @@
       "source": "c10-r119.png",
       "image_width": 2560,
       "image_height": 4160,
-      "sha256": "6d3135dfb2aa532105b8e87907fb684b4cfa96383194edee89afadc0b1cade86",
+      "sha256": "592414e85a937ea4d1869488a96d743e7f03421aafe384f96b2d4db9cd815cdd",
       "base_source": "assets/video-actions/cream-jump.png",
-      "base_sha256": "e26f894717217e14340a673b74f1b01f96001859181a851edfa57b554020edc5"
+      "base_sha256": "507c98e688da09464a5fd6e99f59afc7c7d61a8760460c4d32027270523edf13"
     },
     {
       "character": 10,
@@ -17237,9 +17237,9 @@
       "source": "c10-r400.png",
       "image_width": 2560,
       "image_height": 9280,
-      "sha256": "e7eb6b0a3aad17fc0e2ca87c5292a358271d5471241682a70a505d76da14bc7e",
+      "sha256": "622004c4f04b7bb231fdcf286d85ea514cdbbd060ffc0c12f2bf9834535b6eea",
       "base_source": "assets/video-actions/cream-walk.png",
-      "base_sha256": "ee0cc0ec4d3e548ec089cb5df678f508f048ed0e7f194c800b17ff3c6e3164de"
+      "base_sha256": "6a114aec30ed962849a17c82075f054b341c2db6bc68caee0b334f2185477163"
     },
     {
       "character": 10,

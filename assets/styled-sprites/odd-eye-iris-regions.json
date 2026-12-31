@@ -6329,10 +6329,64 @@
           "eyes": [
             {
               "rect": [
-                1132,
-                842,
-                14,
+                1133,
+                840,
+                13,
+                11
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 40
+            },
+            {
+              "rect": [
+                1157,
+                838,
+                10,
                 10
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 16
+            }
+          ]
+        },
+        {
+          "frame": 20,
+          "eyes": [
+            {
+              "rect": [
+                1452,
+                835,
+                14,
+                11
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 42
+            },
+            {
+              "rect": [
+                1477,
+                833,
+                9,
+                10
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 15
+            }
+          ]
+        },
+        {
+          "frame": 21,
+          "eyes": [
+            {
+              "rect": [
+                1772,
+                830,
+                14,
+                11
               ],
               "anatomical_side": "right",
               "material": "gold",
@@ -6340,49 +6394,41 @@
             },
             {
               "rect": [
-                1157,
-                840,
-                10,
-                9
+                1797,
+                828,
+                8,
+                10
               ],
               "anatomical_side": "left",
               "material": "blue",
-              "pixels": 13
+              "pixels": 15
             }
           ]
-        },
-        {
-          "frame": 20,
-          "eyes": []
-        },
-        {
-          "frame": 21,
-          "eyes": []
         },
         {
           "frame": 22,
           "eyes": [
             {
               "rect": [
-                2092,
-                824,
-                14,
-                9
+                2091,
+                823,
+                15,
+                11
               ],
               "anatomical_side": "right",
               "material": "gold",
-              "pixels": 36
+              "pixels": 38
             },
             {
               "rect": [
                 2117,
                 821,
-                8,
+                7,
                 10
               ],
               "anatomical_side": "left",
               "material": "blue",
-              "pixels": 24
+              "pixels": 20
             }
           ]
         },
@@ -7608,37 +7654,163 @@
         },
         {
           "frame": 69,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                1771,
+                2764,
+                14,
+                10
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 37
+            },
+            {
+              "rect": [
+                1797,
+                2764,
+                9,
+                10
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 20
+            }
+          ]
         },
         {
           "frame": 70,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                2091,
+                2763,
+                15,
+                10
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 37
+            },
+            {
+              "rect": [
+                2117,
+                2762,
+                10,
+                10
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 20
+            }
+          ]
         },
         {
           "frame": 71,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                2411,
+                2762,
+                15,
+                10
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 41
+            },
+            {
+              "rect": [
+                2437,
+                2761,
+                9,
+                10
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 20
+            }
+          ]
         },
         {
           "frame": 72,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                172,
+                3080,
+                14,
+                12
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 39
+            },
+            {
+              "rect": [
+                198,
+                3079,
+                9,
+                11
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 21
+            }
+          ]
         },
         {
           "frame": 73,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                491,
+                3077,
+                14,
+                11
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 40
+            },
+            {
+              "rect": [
+                517,
+                3076,
+                9,
+                10
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 21
+            }
+          ]
         },
         {
           "frame": 74,
           "eyes": [
             {
               "rect": [
-                837,
-                3076,
-                10,
-                8
+                811,
+                3075,
+                15,
+                12
               ],
               "anatomical_side": "right",
               "material": "gold",
-              "pixels": 22
+              "pixels": 37
+            },
+            {
+              "rect": [
+                837,
+                3074,
+                10,
+                10
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 23
             }
           ]
         },
@@ -7658,14 +7830,14 @@
             },
             {
               "rect": [
-                1156,
-                3073,
-                10,
-                10
+                1157,
+                3072,
+                9,
+                11
               ],
               "anatomical_side": "left",
               "material": "blue",
-              "pixels": 20
+              "pixels": 21
             }
           ]
         },
@@ -48262,24 +48434,24 @@
             {
               "rect": [
                 1119,
-                6924,
+                6922,
                 17,
-                11
+                13
               ],
               "anatomical_side": "right",
               "material": "gold",
-              "pixels": 27
+              "pixels": 35
             },
             {
               "rect": [
                 1148,
-                6925,
-                14,
-                11
+                6923,
+                15,
+                12
               ],
               "anatomical_side": "left",
               "material": "blue",
-              "pixels": 21
+              "pixels": 35
             }
           ]
         },
@@ -48288,36 +48460,162 @@
           "eyes": [
             {
               "rect": [
-                1471,
-                6928,
-                13,
-                8
+                1442,
+                6923,
+                17,
+                12
               ],
               "anatomical_side": "right",
               "material": "gold",
-              "pixels": 21
+              "pixels": 28
+            },
+            {
+              "rect": [
+                1471,
+                6923,
+                14,
+                12
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 33
             }
           ]
         },
         {
           "frame": 173,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                1764,
+                6922,
+                17,
+                13
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 33
+            },
+            {
+              "rect": [
+                1792,
+                6923,
+                14,
+                12
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 34
+            }
+          ]
         },
         {
           "frame": 174,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                2086,
+                6920,
+                16,
+                13
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 32
+            },
+            {
+              "rect": [
+                2113,
+                6921,
+                15,
+                12
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 32
+            }
+          ]
         },
         {
           "frame": 175,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                2408,
+                6920,
+                15,
+                12
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 41
+            },
+            {
+              "rect": [
+                2436,
+                6921,
+                10,
+                11
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 38
+            }
+          ]
         },
         {
           "frame": 176,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                168,
+                7238,
+                16,
+                12
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 51
+            },
+            {
+              "rect": [
+                197,
+                7239,
+                9,
+                11
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 34
+            }
+          ]
         },
         {
           "frame": 177,
-          "eyes": []
+          "eyes": [
+            {
+              "rect": [
+                489,
+                7237,
+                15,
+                12
+              ],
+              "anatomical_side": "right",
+              "material": "gold",
+              "pixels": 37
+            },
+            {
+              "rect": [
+                517,
+                7237,
+                10,
+                11
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 35
+            }
+          ]
         },
         {
           "frame": 178,
@@ -48325,13 +48623,24 @@
             {
               "rect": [
                 809,
-                7239,
+                7236,
                 16,
-                9
+                12
               ],
               "anatomical_side": "right",
               "material": "gold",
               "pixels": 39
+            },
+            {
+              "rect": [
+                837,
+                7236,
+                9,
+                11
+              ],
+              "anatomical_side": "left",
+              "material": "blue",
+              "pixels": 33
             }
           ]
         },
@@ -48341,24 +48650,24 @@
             {
               "rect": [
                 1130,
-                7235,
+                7234,
                 15,
-                12
+                13
               ],
               "anatomical_side": "right",
               "material": "gold",
-              "pixels": 39
+              "pixels": 38
             },
             {
               "rect": [
                 1157,
-                7236,
-                10,
-                10
+                7235,
+                9,
+                11
               ],
               "anatomical_side": "left",
               "material": "blue",
-              "pixels": 27
+              "pixels": 34
             }
           ]
         },

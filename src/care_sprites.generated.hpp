@@ -1726,7 +1726,7 @@ inline constexpr std::array<Descriptor,37> kCareSprites{{
         Frame{{2026,3666,108,99},{54,94}},
         Frame{{2346,3666,108,99},{54,94}},
         Frame{{106,3986,108,99},{54,94}},
-    }},"e26f894717217e14340a673b74f1b01f96001859181a851edfa57b554020edc5","assets/video-actions/cream-jump.png",cat::sprite_sequence::Program{97,{{
+    }},"507c98e688da09464a5fd6e99f59afc7c7d61a8760460c4d32027270523edf13","assets/video-actions/cream-jump.png",cat::sprite_sequence::Program{97,{{
         cat::sprite_sequence::Step{0,42},
         cat::sprite_sequence::Step{1,41},
         cat::sprite_sequence::Step{2,42},
@@ -2100,7 +2100,7 @@ inline constexpr std::array<Descriptor,37> kCareSprites{{
         Frame{{758,9103,89,102},{42,97}},
         Frame{{1078,9103,89,102},{42,97}},
         Frame{{1397,9102,89,103},{43,98}},
-    }},"ee0cc0ec4d3e548ec089cb5df678f508f048ed0e7f194c800b17ff3c6e3164de","assets/video-actions/cream-walk.png",cat::sprite_sequence::Program{229,{{
+    }},"6a114aec30ed962849a17c82075f054b341c2db6bc68caee0b334f2185477163","assets/video-actions/cream-walk.png",cat::sprite_sequence::Program{229,{{
         cat::sprite_sequence::Step{157,42},
         cat::sprite_sequence::Step{158,41},
         cat::sprite_sequence::Step{159,42},
