@@ -132,14 +132,15 @@ inline bool ApplyReferenceSleepHold(Pose& pose,Motion displayed,std::uint64_t el
     return true;
 }
 inline bool ApplyReferenceNeutralHold(Pose& pose,Motion displayed,bool grounded,double relativeVelocity,
-                                      bool permitted=true,std::uint64_t idleElapsedMs=0) {
+                                      bool permitted=true,std::uint64_t idleElapsedMs=0,
+                                      const cat::idle_gestures::Look& look={}) {
     using Clip=cat::sprite_sequence::Clip;
     const bool quiet=displayed==Motion::Idle||displayed==Motion::Watch;
     const bool resting=pose.spriteClip==Clip::None||pose.spriteClip==Clip::Sleep||
         pose.spriteClip==Clip::Walk||pose.spriteClip==Clip::Run;
     if(!permitted||!quiet||!resting||!grounded||!std::isfinite(relativeVelocity)||std::abs(relativeVelocity)>.5)return false;
     const bool flip=pose.flip;pose={};pose.frame=4;pose.flip=flip;
-    const auto acting=cat::idle_gestures::Sample(idleElapsedMs);
+    const auto acting=cat::idle_gestures::Sample(idleElapsedMs,look);
     pose.joints=acting.joints;pose.face=acting.face;
     pose.idleActing=idleElapsedMs>350;
     return true;

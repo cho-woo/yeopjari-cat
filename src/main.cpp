@@ -43,6 +43,7 @@
 #include "cat_auto_quiet.hpp"
 #include "cat_gait_transition.hpp"
 #include "cat_memory.hpp"
+#include "cat_mood.hpp"
 #include "cat_memory_motion.hpp"
 #include "cat_memory_storage.hpp"
 #include "cat_routine.hpp"
@@ -324,6 +325,11 @@ using ToyKind = cat::toy::Kind;
 struct App {
     cat::frame::Timer frameTimer;
     ULONGLONG frameEpoch=0;
+    // Mood of the seated cat (cat_mood.hpp): when it was last stroked, played
+    // with and woken, and the blink it is using now.
+    bool moodEnabled=false,moodAsleep=false;
+    ULONGLONG moodPetAt=0,moodPlayAt=0,moodWokeAt=0,moodCheckedAt=0;
+    cat::idle_gestures::Look idleLook;
     cat::furniture::Session furniture;
     cat::furniture::RandomSchedule furnitureRandom;
     std::mt19937 furnitureRandomSource{std::random_device{}()};
@@ -800,6 +806,9 @@ bool SaveCompanion(bool reportError = true) {
 }
 void Remember(cat::memory::Event event) {
     g.lifeInteractionUntil = UtcNow() + 30;
+    const auto ticks=g.frameEpoch?g.frameEpoch:GetTickCount64();
+    if(event==cat::memory::Event::Pet)g.moodPetAt=ticks;
+    if(event==cat::memory::Event::Play)g.moodPlayAt=ticks;
     if (!g.memory.enabled()) return;
     if (cat::memory::Record(g.memory.state, event, UtcNow())) {
         SyncExperience();
@@ -2037,6 +2046,28 @@ ULONGLONG PrimaryTakeoffMs(bool pounce=false) {
     return pounce?240:220;
 }
 
+// The mood the seated cats blink in (cat_mood.hpp). Only the ordinary desktop
+// run has moods: captures and self-tests keep the one deterministic blink.
+cat::idle_gestures::Look IdleLook(ULONGLONG ticks) {
+    if(!g.moodEnabled)return {};
+    if(g.motion==Motion::Sleep)g.moodAsleep=true;
+    else if(g.moodAsleep){g.moodAsleep=false;g.moodWokeAt=ticks;}
+    if(g.moodCheckedAt&&ticks>=g.moodCheckedAt&&ticks-g.moodCheckedAt<1000)return g.idleLook;
+    g.moodCheckedAt=ticks;
+    SYSTEMTIME local{};GetLocalTime(&local);
+    const auto since=[&](ULONGLONG at){return at&&ticks>=at?static_cast<std::int64_t>(ticks-at):std::int64_t{-1};};
+    const int hour=local.wHour;
+    const auto wanted=cat::mood::LookOf(cat::mood::Of({hour,since(g.moodPetAt),since(g.moodPlayAt),since(g.moodWokeAt)}));
+    // A new look is taken up only when it draws the same face as the old one,
+    // so a change of mood never cuts a blink short.
+    const bool seated=g.motion==Motion::Idle||g.motion==Motion::Watch;
+    if(!seated||cat::idle_gestures::Agree(ticks>=g.motionStart?ticks-g.motionStart:0,g.idleLook,wanted))g.idleLook=wanted;
+    // The second cat keeps the hours of the day; strokes and play are the first cat's.
+    if(g.companionStore.enabled()&&g.companionModel.Bound())
+        g.companionModel.SetIdleLook(cat::mood::LookOf(cat::mood::Of({hour})),ticks);
+    return g.idleLook;
+}
+
 void RefreshAnimationTimer() {
     if (!g.window) return;
     const auto ticks=g.frameEpoch?g.frameEpoch:GetTickCount64();
@@ -2069,7 +2100,7 @@ void RefreshAnimationTimer() {
         (!g.physicsReady || (g.physics.CurrentPose().grounded && std::abs(WalkingVelocity(g.physics.CurrentPose())) < .5));
     const bool idleActing=(g.motion==Motion::Idle||g.motion==Motion::Watch) && !g.waitingForStop && !g.jumpPending &&
         g.groundArtBridge.Neutral() && ticks>=g.motionStart &&
-        cat::idle_gestures::NeedsFineCadence(ticks-g.motionStart);
+        cat::idle_gestures::NeedsFineCadence(ticks-g.motionStart,IdleLook(ticks));
     const auto age=ticks>=g.motionStart?ticks-g.motionStart:0;
     const auto* sleep=LoadedCareSprite(cat::sprite_sequence::Clip::Sleep,g.preferences.character);
     const bool sourceActing=(g.toy==ToyKind::Ball&&g.toyEngaged)||g.companionModel.View(ticks).ballVisible||
@@ -3671,7 +3702,7 @@ cat::animation::Pose PrimaryDisplayedPose(ULONGLONG ticks,const cat::physics::Po
             pose.spriteClip!=cat::sprite_sequence::Clip::Jump);
     cat::animation::ApplyReferenceNeutralHold(pose,displayed,physical.grounded,WalkingVelocity(physical),
         !g.waitingForStop&&g.groundArtBridge.Neutral()&&!g.jumpPending&&!cursorAttack&&!EnvironmentBusy()&&
-            (!g.toyEngaged||g.toy==ToyKind::Ball)&&!g.approachingToy&&!g.approachingUser&&g.pendingCare<0,actionElapsed);
+            (!g.toyEngaged||g.toy==ToyKind::Ball)&&!g.approachingToy&&!g.approachingUser&&g.pendingCare<0,actionElapsed,IdleLook(ticks));
     using ActionClip=cat::sprite_sequence::Clip;
     if(!cursorAttack&&physical.grounded&&g.toyEngaged&&g.toy==ToyKind::FishingRod&&
             g.toySession.phase==cat::toy::Phase::Interact&&g.motion==Motion::ToyPaw&&!g.waitingForStop) {
@@ -7067,6 +7098,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     }
     g.prank.Initialize(instance);
     g.autoQuietEnabled = true;
+    g.moodEnabled = true;
     WTSRegisterSessionNotification(g.window, NOTIFY_FOR_THIS_SESSION);
     g.displayNotify = RegisterPowerSettingNotification(g.window, &kConsoleDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE);
     POINT cursor{}; GetCursorPos(&cursor); g.monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY); KeepOnWorkArea(true);

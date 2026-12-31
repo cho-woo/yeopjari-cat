@@ -291,6 +291,12 @@ public:
     // A review build may use a newly authored Walk through the same renderer.
     // The caller owns this immutable registration for the model's lifetime.
     // Other motions and normal startup retain the approved manifest.
+    // How this cat blinks while it sits (cat_mood.hpp). A new look is taken up
+    // only when it draws the same face as the old one, never in mid blink.
+    void SetIdleLook(const cat::idle_gestures::Look& look,std::uint64_t ticks) {
+        const bool seated=motion_==cat::animation::Motion::Idle||motion_==cat::animation::Motion::Watch;
+        if(!seated||cat::idle_gestures::Agree(ticks>=motionStart_?ticks-motionStart_:0,idleLook_,look))idleLook_=look;
+    }
     void SetWalkRegistration(const cat::sprite_assets::Descriptor* registration) {
         reviewWalk_ = registration && cat::sprite_assets::Valid(*registration) &&
             registration->clip==cat::sprite_sequence::Clip::Walk && registration->character==0 ? registration:nullptr;
@@ -757,7 +763,7 @@ public:
                 !StationaryLanding(ticks,s.physical)&&s.animation.spriteClip!=cat::sprite_sequence::Clip::Jump);
         cat::animation::ApplyReferenceNeutralHold(s.animation,displayed,s.physical.grounded,relativeVelocity,
             !waitingForStop_&&groundArtBridge_.Neutral()&&!jumpPending_&&!StationaryLanding(ticks,s.physical)&&
-                interaction_==Interaction::None,elapsed);
+                interaction_==Interaction::None,elapsed,idleLook_);
         if(runningTurn_.Active()&&s.physical.grounded) {
             cat::animation::AttachSprite(s.animation,cat::sprite_sequence::Clip::RunningTurn,runningTurn_.SpriteMs());
             s.animation.flip=runningTurn_.From()<0;
@@ -868,6 +874,7 @@ private:
     bool ready_=false,contactRecorded_=false,waitingForStop_=false,jumpPending_=false;
     bool wakingFromSleep_=false,storyActive_=false,quietActive_=false;
     bool presentationPaused_=false;
+    cat::idle_gestures::Look idleLook_;
     std::uint64_t presentationTicks_=0,presentationGeneration_=0;
     cat::Character presentationIdentity_=cat::Character::Cream;
     double minX_=40,maxX_=1000,maxLift_=700,speed_=0,landingStrength_=1;

@@ -12,6 +12,19 @@ struct Sampled {
     deform::Joints joints{};
     expression::Face face{};
 };
+// How the seated cat blinks, which is where its mood shows (cat_mood.hpp picks
+// one). A slow blink lowers the lids, holds the drawing's own closed, smiling
+// eyes and opens again: what a cat does at someone it trusts. The lids are
+// never held half way, which on these large eyes reads as bored.
+struct Look {
+    unsigned slowEvery=0;   // a slow blink in every Nth four-second phrase; 0: never
+    unsigned quickEvery=1;  // an ordinary blink in every Nth of the others; 0: never
+    double holdMs=0;        // how long a slow blink stays shut
+    double nod=0;           // how far the head sinks with it, for a drowsy cat
+};
+inline bool operator==(const Look& a,const Look& b) {
+    return a.slowEvery==b.slowEvery&&a.quickEvery==b.quickEvery&&a.holdMs==b.holdMs&&a.nod==b.nod;
+}
 
 inline double Ease(double value) {
     const auto t=std::clamp(value,0.,1.);return t*t*(3.-2.*t);
@@ -32,7 +45,7 @@ inline std::uint32_t Hash(std::uint32_t value) {
 // clock belongs to the host and stops with menus/drag/hide, not wall time.
 // Complete a phrase in four seconds; later phrases vary their timing without
 // a new random decision every frame or long motionless intervals.
-inline Sampled Sample(std::uint64_t elapsedMs) {
+inline Sampled Sample(std::uint64_t elapsedMs,const Look& look={}) {
     Sampled result;
     if(elapsedMs<=350)return result; // Let a newly planted pose settle first.
     constexpr double pi=3.14159265358979323846;
@@ -65,9 +78,16 @@ inline Sampled Sample(std::uint64_t elapsedMs) {
     if(type==1||type==3||type==5)
         result.joints.headNod=(type==3?-.10:.10)*Pulse(local,start+120,460,100,600);
     const double blinkStart=1900.+(variation>>9)%700;
-    result.face.blink=Pulse(local,blinkStart,95,35,145);
-    if(type==1||type==6)
-        result.face.blink=std::max(result.face.blink,Pulse(local,blinkStart+450,85,25,145));
+    if(look.slowEvery&&phrase%look.slowEvery==look.slowEvery-1) {
+        // Begun early enough to be open again before the phrase ends.
+        const double shut=Pulse(local,1200.+(variation>>9)%400,300,std::clamp(look.holdMs,0.,1600.),420);
+        result.face.blink=shut;result.face.smile=shut;
+        result.joints.headNod+=look.nod*shut;
+    } else if(look.quickEvery&&phrase%look.quickEvery==0) {
+        result.face.blink=Pulse(local,blinkStart,95,35,145);
+        if(type==1||type==6)
+            result.face.blink=std::max(result.face.blink,Pulse(local,blinkStart+450,85,25,145));
+    }
     result.joints=deform::Bounded(result.joints);
     return result;
 }
@@ -76,10 +96,22 @@ inline bool FineCadence(const Sampled& sample) {
     return sample.face.blink>0||sample.joints.leftEar>0||sample.joints.rightEar>0||
         sample.joints.frontLeft>0||sample.joints.frontRight>0;
 }
-inline bool NeedsFineCadence(std::uint64_t elapsedMs) {
+inline bool NeedsFineCadence(std::uint64_t elapsedMs,const Look& look={}) {
     // Look one ordinary resting tick ahead so a blink begins at the active
     // cadence; slow tail/chest movement retains the economical resting timer.
-    return FineCadence(Sample(elapsedMs))||FineCadence(Sample(elapsedMs+40));
+    const auto now=Sample(elapsedMs,look),next=Sample(elapsedMs+40,look);
+    // Held shut, a slow blink is a still picture and needs no fast timer.
+    const auto held=[](const Sampled& s) {
+        return s.face.blink>=1&&s.joints.leftEar<=0&&s.joints.rightEar<=0&&s.joints.frontLeft<=0&&s.joints.frontRight<=0;};
+    if(held(now)&&held(next))return false;
+    return FineCadence(now)||FineCadence(next);
+}
+// A look may replace another only at a moment when both draw the same face,
+// so a change of mood never cuts a blink short.
+inline bool Agree(std::uint64_t elapsedMs,const Look& a,const Look& b) {
+    const auto first=Sample(elapsedMs,a),second=Sample(elapsedMs,b);
+    return first.face.blink==second.face.blink&&first.face.smile==second.face.smile&&
+        first.joints.headNod==second.joints.headNod;
 }
 
 } // namespace cat::idle_gestures
