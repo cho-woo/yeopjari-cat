@@ -661,6 +661,65 @@ void AuthoredLocomotionUsesPhysicalDistanceAtEveryFrameRate() {
     }
 }
 
+void GaitChangesPlayTheFilmedAccelerationAndDeceleration() {
+    using namespace cat::animation;
+    using Mode=cat::authored_locomotion::Mode;
+    using Clip=cat::sprite_sequence::Clip;using Stage=cat::sprite_sequence::Stage;
+    const auto pose=[](const Locomotion& gait) {
+        Pose p;p.groundContact=true;p.originalWalk=true;
+        CHECK(ApplyAuthoredLocomotion(p,Motion::Zoomies,gait,true));return p;
+    };
+    const auto step=[](Locomotion& gait,double speed,Motion motion=Motion::Zoomies,bool grounded=true) {
+        CHECK(gait.Advance(motion,speed/60,1/60.,grounded));
+    };
+    Locomotion gait;CHECK(gait.ConfigureAuthoredStrides(72,150));
+    // Without a filmed change the loops switch at once, as they always did.
+    for(int i=0;i<30;++i)step(gait,40);
+    step(gait,120);CHECK(gait.AuthoredMode()==Mode::Run&&!gait.AuthoredShifting());
+    CHECK(pose(gait).spriteClip==Clip::Run&&pose(gait).spriteOptions.stage==Stage::Automatic);
+    gait.Reset();CHECK(gait.ConfigureAuthoredShift(500,500,.32,.51));
+    for(int i=0;i<30;++i)step(gait,40);
+    CHECK(pose(gait).spriteClip==Clip::Walk&&!gait.AuthoredShifting());
+    step(gait,120);
+    CHECK(gait.AuthoredMode()==Mode::Run&&gait.AuthoredShifting()&&gait.AuthoredShiftToRun());
+    std::uint64_t previous=0;
+    for(int i=0;i<28;++i) {
+        const auto p=pose(gait);
+        CHECK(p.spriteClip==Clip::Run&&p.spriteTimed&&p.spriteOptions.stage==Stage::Entering);
+        CHECK(p.spriteElapsedMs>=previous&&p.spriteElapsedMs<500);previous=p.spriteElapsedMs;
+        step(gait,120);
+    }
+    for(int i=0;i<3;++i)step(gait,120);
+    CHECK(!gait.AuthoredShifting()&&pose(gait).spriteOptions.stage==Stage::Automatic);
+    // It arrives on the loop drawing that continues the film, then steps on.
+    CHECK(gait.AuthoredPhase()>=.32&&gait.AuthoredPhase()<.32+4*2/150.+1e-9);
+    step(gait,30);
+    CHECK(gait.AuthoredMode()==Mode::Walk&&gait.AuthoredShifting()&&!gait.AuthoredShiftToRun());
+    CHECK(pose(gait).spriteClip==Clip::Run&&pose(gait).spriteOptions.stage==Stage::Exiting);
+    for(int i=0;i<31;++i)step(gait,30);
+    CHECK(!gait.AuthoredShifting()&&pose(gait).spriteClip==Clip::Walk);
+    CHECK(gait.AuthoredPhase()>=.51&&gait.AuthoredPhase()<.51+2*.5/72.+1e-9);
+    // Leaving the ground, stopping, another action and an explicit source
+    // seed each end the film; none may leave a stale one to resume later.
+    step(gait,120);CHECK(gait.AuthoredShifting());
+    step(gait,120,Motion::Zoomies,false);CHECK(!gait.AuthoredShifting());
+    step(gait,30);step(gait,120);CHECK(gait.AuthoredShifting());
+    step(gait,120,Motion::Idle);CHECK(!gait.AuthoredShifting());
+    gait.BeginAuthoredShift(true);CHECK(gait.AuthoredShifting());
+    CHECK(gait.SetAuthoredPhase(.2)&&!gait.AuthoredShifting()&&gait.AuthoredPhase()==.2);
+    gait.BeginAuthoredShift(false);CHECK(gait.ConfigureAuthoredShift(0,0,.32,.51)&&!gait.AuthoredShifting());
+    // Slowing again before the acceleration ends is carried back by the
+    // deceleration, not by a cut.
+    CHECK(gait.ConfigureAuthoredShift(500,500,.32,.51));gait.Reset();
+    for(int i=0;i<30;++i)step(gait,40);
+    step(gait,120);for(int i=0;i<10;++i)step(gait,30);
+    CHECK(gait.AuthoredMode()==Mode::Walk&&gait.AuthoredShifting()&&gait.AuthoredShiftToRun());
+    for(int i=0;i<21;++i)step(gait,30);
+    CHECK(gait.AuthoredShifting()&&!gait.AuthoredShiftToRun());
+    for(const double invalid:{-1.0,std::numeric_limits<double>::quiet_NaN(),1.0})
+        CHECK(!cat::authored_locomotion::Cycle().ConfigureShift(.5,.5,invalid,.5));
+}
+
 void AuthoredLocomotionFreezesItsDrawingAndModeWithoutRelativeTravel() {
     using namespace cat::animation;
     using Mode=cat::authored_locomotion::Mode;
@@ -1033,7 +1092,8 @@ int main() {
         NewAnimalFallbackKeepsItsContactMetadata();
         FallbackContactsStayPlantedAcrossGaitChanges();
         GaitDiscontinuityGuardsAndLegacyPoseCompatibility();
-        std::cout << "28 animation groups; " << checks << " checks passed\n";
+        GaitChangesPlayTheFilmedAccelerationAndDeceleration();
+        std::cout << "29 animation groups; " << checks << " checks passed\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

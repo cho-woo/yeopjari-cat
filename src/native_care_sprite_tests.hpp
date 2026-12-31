@@ -307,7 +307,10 @@ int NativeActualCareSpriteRenderTest(std::string& context) {
         graphics.TranslateTransform(center,bottom);
         graphics.ScaleTransform(flip&&layout.clip!=Clip::Box?-1.0f:1.0f,1);
         ImageAttributes attributes;attributes.SetWrapMode(WrapModeClamp,Color(0,0,0,0));
-        const auto status=graphics.DrawImage(&crop,RectF(static_cast<REAL>(-f.anchor.x*sx),
+        // Gait films stand in slightly different places in their frame; the
+        // shared registration table says how far each drawing is led.
+        const double lead=cat::registration::Lead(layout.character,layout.clip,index);
+        const auto status=graphics.DrawImage(&crop,RectF(static_cast<REAL>((lead-f.anchor.x)*sx),
             static_cast<REAL>(-f.anchor.y*sy),f.rect.width*sx,f.rect.height*sy),
             0,0,f.rect.width,f.rect.height,UnitPixel,&attributes);
         graphics.Flush(FlushIntentionSync);

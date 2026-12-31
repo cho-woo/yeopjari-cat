@@ -29,13 +29,35 @@ public:
     void Reset() {
         phase_ = 0;
         mode_ = Mode::Walk;
-        stillSeconds_=0;hasWalked_=false;
+        stillSeconds_=0;hasWalked_=false;shift_=0;
+    }
+    // The run film opens with its own acceleration out of a walk and closes
+    // with the deceleration back into one. A change of gait plays that film
+    // for its recorded length and then joins the other loop at the fraction
+    // whose drawing continues it, instead of cutting from one loop's current
+    // drawing to an unrelated drawing of the other. Zero lengths switch as
+    // before.
+    bool ConfigureShift(double enterSeconds,double exitSeconds,double runArrival,double walkArrival) {
+        const auto length=[](double value){return std::isfinite(value)&&value>=0&&value<=10;};
+        const auto fraction=[](double value){return std::isfinite(value)&&value>=0&&value<1;};
+        if(!length(enterSeconds)||!length(exitSeconds)||!fraction(runArrival)||!fraction(walkArrival)) {
+            enterSeconds_=exitSeconds_=0;shift_=0;return false;
+        }
+        enterSeconds_=enterSeconds;exitSeconds_=exitSeconds;runArrival_=runArrival;walkArrival_=walkArrival;
+        if((shift_>0&&enterSeconds_==0)||(shift_<0&&exitSeconds_==0))shift_=0;
+        return true;
+    }
+    bool Shifting() const {return shift_!=0;}
+    bool ShiftToRun() const {return shift_>0;}
+    double ShiftSeconds() const {return shiftElapsed_;}
+    void BeginShift(bool toRun) {
+        if((toRun?enterSeconds_:exitSeconds_)>0){shift_=toRun?1:-1;shiftElapsed_=0;}
     }
     bool Configured() const { return walkStride_ > 0 && runStride_ > 0; }
     double Phase() const { return phase_; }
     bool SetPhase(double phase) {
         if(!std::isfinite(phase)||phase<0||phase>1)return false;
-        phase_=phase==1?0:phase;
+        phase_=phase==1?0:phase;shift_=0;
         // An explicit source-boundary seed is the new planted stance. Do not
         // erase it on the first moving sample after the entrance's stillness.
         stillSeconds_=0;
@@ -58,22 +80,34 @@ public:
         // blocked movement cannot consume a step or switch its painted gait.
         if (!Configured() || seconds == 0)
             return true;
-        if (!grounded) {stillSeconds_=0;hasWalked_=false;return true;}
+        if (!grounded) {stillSeconds_=0;hasWalked_=false;shift_=0;return true;}
         const double distance = std::abs(signedDistance);
         const double speed = distance / seconds;
         if (!std::isfinite(speed)) { Reset(); return false; }
         if(speed<=.5) stillSeconds_=std::min(10.0,stillSeconds_+seconds);
+        if(!walking)shift_=0;
         if(!walking || distance==0)return true;
         if(speed>.5) {
-            if(stillSeconds_>=.18) {phase_=0;mode_=Mode::Walk;}
+            if(stillSeconds_>=.18) {phase_=0;mode_=Mode::Walk;shift_=0;}
             stillSeconds_=0;hasWalked_=true;
         }
-        if (mode_ == Mode::Walk && speed >= runEnterSpeed_) mode_ = Mode::Run;
-        else if (mode_ == Mode::Run && speed <= runExitSpeed_) mode_ = Mode::Walk;
+        if (mode_ == Mode::Walk && speed >= runEnterSpeed_) {mode_ = Mode::Run;if(!shift_)BeginShift(true);}
+        else if (mode_ == Mode::Run && speed <= runExitSpeed_) {mode_ = Mode::Walk;if(!shift_)BeginShift(false);}
         const double advance = distance / Stride();
         if (!std::isfinite(advance)) { Reset(); return false; }
         phase_ = std::fmod(phase_ + advance, 1.0);
         if (phase_ > 1 - 1e-12) phase_ = 0;
+        if(shift_) {
+            shiftElapsed_+=seconds;
+            const bool toRun=shift_>0;
+            if(shiftElapsed_>=(toRun?enterSeconds_:exitSeconds_)) {
+                shift_=0;
+                // The body may have slowed or sped up again meanwhile; then
+                // the opposite film carries it back.
+                if((mode_==Mode::Run)==toRun)phase_=toRun?runArrival_:walkArrival_;
+                else BeginShift(!toRun);
+            }
+        }
         return true;
     }
 
@@ -83,6 +117,8 @@ private:
     }
     double walkStride_ = 0, runStride_ = 0, phase_ = 0;
     double stillSeconds_=0;
+    double enterSeconds_=0,exitSeconds_=0,runArrival_=0,walkArrival_=0,shiftElapsed_=0;
+    int shift_=0; // +1 accelerating into the run, -1 slowing into the walk.
     double runEnterSpeed_=RunEnterSpeed,runExitSpeed_=RunExitSpeed;
     bool hasWalked_=false;
     Mode mode_ = Mode::Walk;

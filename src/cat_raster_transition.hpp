@@ -17,6 +17,8 @@ class RegisteredMorph {
     Field forward_{},backward_{};
     int width_=0,height_=0,left_=0,top_=0,right_=0,bottom_=0;
     bool ready_=false;
+    float mismatch_=0;
+    Point shift_{};
     static std::array<float,4> Pixel(const unsigned char* p,int w,int h,float x,float y) {
         if(x<0||y<0||x>w-1||y>h-1)return {};
         const int ix=static_cast<int>(x),iy=static_cast<int>(y);
@@ -94,6 +96,28 @@ class RegisteredMorph {
         }
         return field;
     }
+    // How much of the second image the matched field fails to explain, as a
+    // fraction of its ink. Two drawings of one pose score near zero; a seated
+    // cat against a standing one, or a turned head, cannot be registered by a
+    // small local search and score high.
+    static float Unexplained(const Image& a,const Image& b,const Field& f) {
+        double ink=0,error=0;
+        for(int y=0;y<b.h;++y)for(int x=0;x<b.w;++x) {
+            const float gx=float(x)/std::max(1,b.w-1)*(Grid-1),gy=float(y)/std::max(1,b.h-1)*(Grid-1);
+            const int ix=std::min(int(gx),Grid-2),iy=std::min(int(gy),Grid-2);const float tx=gx-ix,ty=gy-iy;
+            const auto mix=[&](bool vertical) {
+                const auto value=[&](int col,int row){return vertical?f[row*Grid+col].y:f[row*Grid+col].x;};
+                return (value(ix,iy)*(1-tx)+value(ix+1,iy)*tx)*(1-ty)+(value(ix,iy+1)*(1-tx)+value(ix+1,iy+1)*tx)*ty;
+            };
+            const int sx=int(std::lround(x-mix(false))),sy=int(std::lround(y-mix(true)));
+            const auto& v=b.p[y*b.w+x];
+            const std::array<float,4> none{};
+            const auto& u=sx<0||sy<0||sx>=a.w||sy>=a.h?none:a.p[sy*a.w+sx];
+            ink+=std::max(u[3],v[3]);
+            error+=(std::abs(u[0]-v[0])+std::abs(u[1]-v[1])+std::abs(u[2]-v[2]))/3+std::abs(u[3]-v[3]);
+        }
+        return ink>0?float(error/ink):0;
+    }
     Point Flow(const Field& f,float x,float y) const {
         const float gx=std::clamp((x-left_)/std::max(1,right_-left_-1)*(Grid-1),0.f,float(Grid-1));
         const float gy=std::clamp((y-top_)/std::max(1,bottom_-top_-1)*(Grid-1),0.f,float(Grid-1));
@@ -125,10 +149,39 @@ public:
         if(right_<=left_||bottom_<=top_)return false;
         left_=std::max(0,left_-12);top_=std::max(0,top_-12);right_=std::min(w,right_+12);bottom_=std::min(h,bottom_+12);
         const auto a=Reduce(from),b=Reduce(to);forward_=Match(a,b);backward_=Match(b,a);
+        mismatch_=std::max(Unexplained(a,b,forward_),Unexplained(b,a,backward_));
+        const auto mass=[](const Image& image) {
+            double weight=0,x=0,y=0;
+            for(int row=0;row<image.h;++row)for(int col=0;col<image.w;++col) {
+                const double alpha=image.p[row*image.w+col][3];weight+=alpha;x+=col*alpha;y+=row*alpha;
+            }
+            return weight>0?Point{float(x/weight),float(y/weight)}:Point{};
+        };
+        const auto before=mass(a),after=mass(b);
+        shift_={(before.x-after.x)*float(right_-left_)/a.w,(before.y-after.y)*float(bottom_-top_)/a.h};
         for(auto* field:{&forward_,&backward_})for(auto& p:*field) {
             p.x*=float(right_-left_)/a.w;p.y*=float(bottom_-top_)/a.h;
         }
         ready_=true;return true;
+    }
+    float Mismatch()const{return ready_?mismatch_:0;}
+    // Above Soft the two drawings differ enough that mixing them shows parts
+    // of both (a second pair of eyes); above Unregistered even bending one
+    // drawing toward the other smears its face.
+    static constexpr float Soft=.15f,Unregistered=.34f;
+    // For two poses that cannot be registered: the new drawing alone, whole
+    // and unwarped, travelling from where the old one's weight was to its own
+    // place. No second face and no bent head can appear, and a pose drawn
+    // elsewhere in the frame (sitting, then hanging) does not jump there.
+    bool RenderRigid(const unsigned char* from,const unsigned char* to,unsigned char* output,int w,int h,
+                     double fraction) const {
+        if(!ready_||w!=width_||h!=height_||!from||!to||!output)return false;
+        const float t=float(std::clamp(fraction,0.,1.));
+        if(t==0){std::copy(from,from+std::size_t(w)*h*4,output);return true;}
+        const float ease=(1-t)*(1-t),dx=shift_.x*ease,dy=shift_.y*ease;
+        if(std::max(std::abs(dx),std::abs(dy))<.05f){std::copy(to,to+std::size_t(w)*h*4,output);return true;}
+        Translate(to,output,w,h,dx,dy);
+        return true;
     }
     bool Render(const unsigned char* from,const unsigned char* to,unsigned char* output,int w,int h,double fraction) const {
         if(!ready_||w!=width_||h!=height_||!from||!to||!output)return false;

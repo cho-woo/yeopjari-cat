@@ -1,5 +1,7 @@
 #include "cat_raster_transition.hpp"
 #include <cassert>
+#include <cmath>
+#include <utility>
 #include <iostream>
 #include <vector>
 
@@ -49,5 +51,53 @@ int main() {
         assert(std::abs(cx/mass-(43.5+i))<1.5);
         assert(std::abs(cy/mass-(46.5-i))<1.5);
     }
-    std::cout<<"Registered boundary morph: exact endpoints, continuous attached patches, opaque torso, alpha bounds and reset passed\n";
+    // Two drawings of one pose register; two different stances do not, and
+    // are then shown one at a time: never a mix of both.
+    using Morph=cat::raster_transition::RegisteredMorph;
+    assert(morph.Prepare(a.data(),b.data(),W,H)&&morph.Mismatch()<Morph::Soft);
+    Image tall(a.size());
+    for(int y=8;y<90;++y)for(int x=40;x<58;++x) {
+        auto* q=&tall[(y*W+x)*4];q[0]=40;q[1]=60;q[2]=200;q[3]=255;
+    }
+    assert(morph.Prepare(a.data(),tall.data(),W,H)&&morph.Mismatch()>Morph::Unregistered);
+    assert(morph.RenderRigid(a.data(),tall.data(),out.data(),W,H,0)&&out==a);
+    assert(morph.RenderRigid(a.data(),tall.data(),out.data(),W,H,1)&&out==tall);
+    for(unsigned i=1;i<20;++i) {
+        assert(morph.RenderRigid(a.data(),tall.data(),out.data(),W,H,i/20.));
+        for(std::size_t p=0;p<out.size();p+=4) {
+            assert(out[p]<=out[p+3]&&out[p+1]<=out[p+3]&&out[p+2]<=out[p+3]);
+            // Only the new drawing's colours: none of the old one's grey body.
+            if(out[p+3]==255)assert(out[p]==40&&out[p+1]==60&&out[p+2]==200);
+        }
+        std::size_t opaque=0;
+        for(std::size_t p=3;p<out.size();p+=4)opaque+=out[p]==255;
+        // Whole, neither stretched nor torn: part-way pixels soften one row and one column at most.
+        assert(opaque>=81u*17&&opaque<=82u*18);
+    }
+    // A pose drawn somewhere else in the frame (a cat sitting, then hanging
+    // from a ledge) must not jump there in one frame: the new drawing starts
+    // where the old one's weight was, on both axes, and travels to its place.
+    Image high(a.size());
+    for(int y=4;y<40;++y)for(int x=30;x<58;++x) {
+        auto* q=&high[(y*W+x)*4];q[0]=40;q[1]=60;q[2]=200;q[3]=255;
+    }
+    const auto centre=[&](const Image& p) {
+        double weight=0,cx=0,cy=0;
+        for(int y=0;y<H;++y)for(int x=0;x<W;++x){const double alpha=p[(y*W+x)*4+3];weight+=alpha;cx+=x*alpha;cy+=y*alpha;}
+        return std::pair<double,double>{cx/weight,cy/weight};
+    };
+    assert(morph.Prepare(a.data(),high.data(),W,H)&&morph.Mismatch()>Morph::Unregistered);
+    const auto begin=centre(a),finish=centre(high);
+    const double apart=std::hypot(finish.first-begin.first,finish.second-begin.second);
+    assert(apart>20);
+    auto last=begin;
+    for(unsigned i=1;i<=20;++i) {
+        assert(morph.RenderRigid(a.data(),high.data(),out.data(),W,H,i/20.));
+        const auto now=centre(out);
+        assert(std::hypot(now.first-last.first,now.second-last.second)<=apart*.12+1);
+        last=now;
+    }
+    assert(out==high);
+    morph.Reset();assert(morph.Mismatch()==0&&!morph.RenderRigid(a.data(),tall.data(),out.data(),W,H,.5));
+    std::cout<<"Registered boundary morph: exact endpoints, continuous attached patches, opaque torso, alpha bounds, unregistered stances and reset passed\n";
 }

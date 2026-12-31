@@ -627,7 +627,7 @@ void AuthoredCompanionWalkRunUsesItsRealRegisteredTravel() {
             c.primaryMotion=cat::animation::Motion::Zoomies;c.primary.velocityX=pace;
             CHECK(model.TrySocial(Interaction::RunTogether,c));
             double previousTravel=model.View(c.ticks).physical.relativeTravelX,expectedPhase=0;
-            unsigned authored=0,entrance=0;bool loopStarted=false;
+            unsigned authored=0,entrance=0,shifted=0;bool loopStarted=false,arriving=false,arrivingAtRun=false;
             for(unsigned frame=1;frame<=300;++frame) {
                 c.ticks=100+frame*1000/120;c.nowUtc=born+static_cast<std::int64_t>(c.ticks/1000);
                 c.primary.x=model.Physical().x+60;model.Tick(c);
@@ -643,6 +643,23 @@ void AuthoredCompanionWalkRunUsesItsRealRegisteredTravel() {
                         CHECK(std::any_of(walk->program.steps.begin()+first,walk->program.steps.begin()+last,
                             [&](const auto& step){return step.frame==view.animation.spriteFrame;}));
                         ++entrance;
+                    } else if(view.animation.spriteOptions.stage!=cat::sprite_sequence::Stage::Automatic) {
+                        // A change of gait plays the run film's own
+                        // acceleration or deceleration, then lands on the
+                        // loop drawing that continues it.
+                        CHECK(loopStarted && layout==run);
+                        const bool faster=view.animation.spriteOptions.stage==cat::sprite_sequence::Stage::Entering;
+                        CHECK(faster || view.animation.spriteOptions.stage==cat::sprite_sequence::Stage::Exiting);
+                        CHECK(view.animation.spriteElapsedMs<cat::sprite_sequence::Duration(run->program,
+                            faster?run->program.intro:run->program.outro));
+                        arriving=true;arrivingAtRun=faster;++shifted;
+                    } else if(arriving) {
+                        const double arrival=arrivingAtRun?cat::registration::RunArrivalPhase(static_cast<unsigned>(character)):
+                            cat::video_actions::GaitArrivalPhase(static_cast<unsigned>(character),false);
+                        CHECK((layout==run)==arrivingAtRun);
+                        expectedPhase=arrival;arriving=false;
+                        const double sourcePhase=layout==run?cat::video_actions::RunSourcePhase(static_cast<unsigned>(character),expectedPhase):expectedPhase;
+                        CHECK(std::abs(view.animation.spriteOptions.cyclePhase-sourcePhase)<1e-10);
                     } else {
                         // The authored first steps finish before the real
                         // distance-driven cycle is seeded at its seam.
@@ -669,6 +686,7 @@ void AuthoredCompanionWalkRunUsesItsRealRegisteredTravel() {
             if(character==cat::Character::Cream) {
                 CHECK(authored==300);
                 CHECK(loopStarted && (!videoPace || entrance>0));
+                CHECK((shifted>0)==(pace==runningPace) && !arriving);
                 const auto before=model.View(c.ticks);
                 c.paused=true;c.ticks+=60000;c.nowUtc+=60;model.Tick(c);
                 const auto paused=model.View(c.ticks);

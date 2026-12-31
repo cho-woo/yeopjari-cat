@@ -52,6 +52,8 @@
 #include "cat_video_ground_bridge.hpp"
 #include "cat_care_presentation.hpp"
 #include "cat_raster_transition.hpp"
+#include "cat_odd_eyes.hpp"
+#include "cat_registration.hpp"
 #include "cat_locomotion_rig.hpp"
 #include "cat_articulated_walk.hpp"
 #include "cat_motion_gate.hpp"
@@ -369,6 +371,8 @@ struct App {
     bool toyEngaged = false, toyDispatching = false, toyRewardPending = false;
     Motion toyMotion = Motion::Watch;
     unsigned toyAppliedRevision = 0;
+    bool glance = false; // A short look between two actions: the seated cat, not the opening of the watch film.
+    unsigned crowdHolds = 0; // Extra walking steps taken so as not to stop on top of the other cat.
     HWND toyWindow = nullptr;
     Surface toySurface;
     HWND companionBallWindow=nullptr;
@@ -2017,6 +2021,13 @@ void ConfigurePrimaryAuthoredStride() {
             cat::species::ProfileFor(g.preferences.character).movementSpeedMultiplier/growth;
         g.gait.ConfigureAuthoredStrides(walk->layout->stridePixels*body.bodyWidth,
             run->layout->stridePixels*body.bodyWidth,walk->layout->standingFrame,walkHint);
+        // Keyboard play times the same films itself, against its own motor.
+        const bool filmed=!(KeyboardPlayActive()&&!keyboardPlay.companion)&&run->layout->program.stepCount;
+        const auto character=static_cast<unsigned>(g.preferences.character);
+        g.gait.ConfigureAuthoredShift(
+            filmed?cat::sprite_sequence::Duration(run->layout->program,run->layout->program.intro):0,
+            filmed?cat::sprite_sequence::Duration(run->layout->program,run->layout->program.outro):0,
+            cat::registration::RunArrivalPhase(character),cat::video_actions::GaitArrivalPhase(character,false));
     }
 }
 ULONGLONG PrimaryTakeoffMs(bool pounce=false) {
@@ -2157,8 +2168,12 @@ void SetMotion(Motion motion, ULONGLONG duration,ULONGLONG actionTicks=0,bool co
         cat::animation::IdleGestureClip(motion);
     // A startle is a story beat: its film opens with the jolt, and the escape
     // that follows must not wait for the calm-down at the end of the clip.
+    // The watch film opens with a slow blink and a turn of the head. A toy or
+    // a pointer asks for a look of a few hundred milliseconds, which would
+    // show only those half-closed eyes before the next action cuts in.
+    const bool glance=motion==Motion::Watch&&(g.toyDispatching||duration<700);
     if(const auto* asset=LoadedCareSprite(clip,g.preferences.character);asset && asset->layout->program.stepCount &&
-            clip!=Clip::Startled)
+            clip!=Clip::Startled && !glance)
         duration=std::max<ULONGLONG>(duration,cat::sprite_sequence::ProgramDuration(asset->layout->program));
     if(motion==Motion::Jump || motion==Motion::Pounce) {
         if(const auto* jump=LoadedCareSprite(Clip::Jump,g.preferences.character);jump && jump->layout->program.stepCount)
@@ -2202,7 +2217,7 @@ void SetMotion(Motion motion, ULONGLONG duration,ULONGLONG actionTicks=0,bool co
         g.waitingForStop=false;g.direction=g.facing=carried.velocityX<0?-1:1;
         g.groundArtBridge.ContinueLocomotion(ticks);
     }
-    g.motion = motion; g.motionStart = ticks; g.nextDecision = ticks + duration;
+    g.motion = motion; g.motionStart = ticks; g.nextDecision = ticks + duration; g.crowdHolds = 0; g.glance = glance;
     if (!g.toyDispatching && g.toyEngaged) {
         g.toyEngaged = false;
         g.toySession.Start(g.toy);
@@ -3055,8 +3070,8 @@ bool DrawCareSprite(Graphics& graphics,const cat::animation::Pose& pose,REAL cen
     }
     if(character!=cat::Character::Cream && !isolated){graphics.Restore(saved);return false;}
     const auto status=graphics.DrawImage(isolated?isolated:sprite->image.get(),
-        RectF(static_cast<REAL>(-anchor.x*sx),static_cast<REAL>(-anchor.y*sy),
-            frame.rect.width*sx,frame.rect.height*sy),
+        RectF(static_cast<REAL>((cat::registration::Lead(static_cast<unsigned>(character),sprite->layout->clip,index)-anchor.x)*sx),
+            static_cast<REAL>(-anchor.y*sy),frame.rect.width*sx,frame.rect.height*sy),
         isolated?0:frame.rect.x,isolated?0:frame.rect.y,sampleWidth,sampleHeight,UnitPixel,&attributes);
     graphics.Restore(saved);
     return status==Ok;
@@ -3124,6 +3139,8 @@ struct CarePresentationRenderer {
     unsigned lastRepresentation=0;
     void Reset() {transition.Reset();morph.Reset();geometry=false;targetOnly=false;lastRepresentation=0;sceneBlend=false;}
 };
+Surface oddEyeLayer;
+cat::odd_eyes::Workspace oddEyeWork;
 CarePresentationRenderer& PrimaryCarePresentation() {static CarePresentationRenderer state;return state;}
 CarePresentationRenderer& CompanionCarePresentation() {static CarePresentationRenderer state;return state;}
 bool PrepareBallMovie(bool companion,unsigned coat) {
@@ -3146,6 +3163,7 @@ void ReleaseCarePresentation() {
     for(auto* state:{&PrimaryCarePresentation(),&CompanionCarePresentation()}) {
         state->ballMovie.Reset();state->furnitureMovie.Reset();state->Reset();state->previous.Reset();state->from.Reset();state->target.Reset();
     }
+    oddEyeLayer.Reset();
 }
 
 void DrawStyledAnimation(Graphics& graphics, cat::animation::Pose pose, REAL center, REAL bottom, REAL scale,
@@ -3153,7 +3171,7 @@ void DrawStyledAnimation(Graphics& graphics, cat::animation::Pose pose, REAL cen
                          Surface& blendFrom, Surface& blendTo, int canvasWidth, int canvasHeight,
                          CarePresentationRenderer* presentation=nullptr,std::uint64_t ticks=0,
                          std::uint64_t generation=0,bool paused=false) {
-    const auto direct=[&](Graphics& target,const cat::animation::Pose& drawing) {
+    const auto plain=[&](Graphics& target,const cat::animation::Pose& drawing) {
         if(drawing.ballPounce && presentation && presentation->ballMovie.Prepare(g.instance,static_cast<unsigned>(character)) &&
             presentation->ballMovie.Draw(target,drawing.spriteElapsedMs,center,bottom,
                 scale*CurrentArt(character).base.standingHeight,body.bodyWidth,body.bodyHeight,drawing.flip))return;
@@ -3162,6 +3180,27 @@ void DrawStyledAnimation(Graphics& graphics, cat::animation::Pose pose, REAL cen
                 scale*CurrentArt(character).base.standingHeight,body.bodyWidth,body.bodyHeight))return;
         DrawStyledAnimationDirect(target,drawing,center,bottom,scale,character,outfit,body,
             blendFrom,blendTo,canvasWidth,canvasHeight);
+    };
+    const auto direct=[&](Graphics& target,const cat::animation::Pose& drawing) {
+        // A mirrored odd-eyed cat is drawn on its own layer first, so that its
+        // irises can trade hue before anything else shares the canvas.
+        const auto* film=character==cat::Character::OddEye&&drawing.flip?CareSpriteFor(drawing,character):nullptr;
+        const bool mirrored=character==cat::Character::OddEye&&drawing.flip&&
+            drawing.furnitureScene==cat::furniture::Kind::None&&
+            !(film&&film->layout->clip==cat::sprite_sequence::Clip::Box);
+        if(!mirrored||((oddEyeLayer.width!=canvasWidth||oddEyeLayer.height!=canvasHeight)&&
+                !oddEyeLayer.Create(canvasWidth,canvasHeight))) {plain(target,drawing);return;}
+        {
+            Graphics layer(oddEyeLayer.image.get());
+            layer.SetCompositingMode(CompositingModeSourceCopy);layer.Clear(Color(0,0,0,0));
+            layer.SetCompositingMode(CompositingModeSourceOver);
+            layer.SetCompositingQuality(target.GetCompositingQuality());
+            layer.SetInterpolationMode(target.GetInterpolationMode());layer.SetSmoothingMode(target.GetSmoothingMode());
+            layer.SetPixelOffsetMode(target.GetPixelOffsetMode());
+            plain(layer,drawing);layer.Flush(FlushIntentionSync);
+        }
+        cat::odd_eyes::Trade(reinterpret_cast<std::uint32_t*>(oddEyeLayer.pixels),canvasWidth,canvasHeight,canvasWidth,oddEyeWork);
+        target.DrawImage(oddEyeLayer.image.get(),Rect(0,0,canvasWidth,canvasHeight),0,0,canvasWidth,canvasHeight,UnitPixel);
     };
     if(cat::CharacterAvailable(character) && !g.careSprites.empty()) {
         if(pose.blendFrame>=0 && pose.blend>=.5)pose.frame=pose.blendFrame;
@@ -3274,7 +3313,14 @@ void DrawStyledAnimation(Graphics& graphics, cat::animation::Pose pose, REAL cen
             for(std::size_t i=0;i<bytes;++i)state.previous.pixels[i]=static_cast<BYTE>(
                 state.from.pixels[i]*(1-plan.weight)+state.target.pixels[i]*plan.weight+.5);
         } else {
-        const bool rendered=state.targetOnly?
+        // One cat is drawn at every instant. Two drawings are mixed only
+        // when they register closely; a larger change bends the new drawing
+        // alone, and a change of stance shows it whole and unbent.
+        using Morph=cat::raster_transition::RegisteredMorph;
+        const float mismatch=state.morph.Mismatch();
+        const bool rendered=mismatch>Morph::Unregistered?
+            state.morph.RenderRigid(state.from.pixels,state.target.pixels,state.previous.pixels,canvasWidth,canvasHeight,plan.weight):
+            state.targetOnly||mismatch>Morph::Soft?
             state.morph.RenderTarget(state.from.pixels,state.target.pixels,state.previous.pixels,canvasWidth,canvasHeight,plan.weight):
             state.morph.Render(state.from.pixels,state.target.pixels,state.previous.pixels,canvasWidth,canvasHeight,plan.weight);
         if(!rendered)
@@ -3512,6 +3558,9 @@ cat::animation::Pose PrimaryDisplayedPose(ULONGLONG ticks,const cat::physics::Po
     const Motion displayed = g.runningJump.active&&g.jumpPending&&PrimaryVideoGroundArt()?g.motion:cat::motion::DisplayedMotion(g.motion,g.walkingMotion,
         physical.grounded,g.waitingForStop,WalkingVelocity(physical));
     auto pose = cat::animation::Evaluate(displayed, actionElapsed, ticks, g.facing, g.gait);
+    if(g.glance && displayed==Motion::Watch && pose.spriteClip==cat::sprite_sequence::Clip::Watch) {
+        pose.spriteClip=cat::sprite_sequence::Clip::None;pose.spriteTimed=false;
+    }
     // A loaf rests for as long as the behaviour asked, then plays its exit.
     if(pose.spriteTimed && (displayed==Motion::Eat || displayed==Motion::Treat || displayed==Motion::Punch ||
             displayed==Motion::Loaf))
@@ -4018,6 +4067,16 @@ void PlaceToy(ToyKind toy) {
     const double offset = (toy == ToyKind::Ball || toy == ToyKind::FishingRod ? 105.0 : 110.0) * g.dpiScale;
     const double margin = std::min(96.0 * g.dpiScale, (g.work.right - g.work.left) / 2.0);
     const double low = g.work.left + margin, high = g.work.right - margin;
+    // A toy set down where the other cat is resting would have this cat play
+    // on top of its friend; the free side is used instead when there is one.
+    if(g.companionStore.enabled()&&g.companionModel.Bound()&&g.physicsReady) {
+        const auto other=g.companionModel.View(ticks).physical;
+        const auto crowded=[&](int side) {
+            return std::abs((cat::toy::ClampCenter(g.centerX+side*offset,low,high)-g.work.left)/g.dpiScale-other.x)<72;
+        };
+        if(other.grounded&&std::abs(other.lift-g.physics.CurrentPose().lift)<=8&&crowded(g.direction)&&!crowded(-g.direction))
+            g.direction=-g.direction;
+    }
     g.toyX = cat::toy::ClampCenter(g.centerX + g.direction * offset, low, high);
     g.toyBall.Reset(g.toyX / g.dpiScale);
     g.direction = g.toyX < g.centerX ? -1 : 1;
@@ -5058,8 +5117,18 @@ void ApplyToyPhase(ULONGLONG ticks) {
     RetireRemovedBox();
     if (g.toy == ToyKind::None) return;
     if (g.toyAppliedRevision==g.toySession.revision) return;
-    g.toyAppliedRevision=g.toySession.revision;
     const auto phase=g.toySession.phase;
+    // A cat napping on the cushion wakes with its own filmed stretch before it
+    // walks off. Starting the next phase at once cut from the curled sleeper to
+    // a seated cat in a single frame. The phase stays unapplied until then.
+    if(phase!=cat::toy::Phase::Sleep&&g.toyEngaged) {
+        if(g.motion==Motion::Sleep) {
+            g.toyDispatching=true;SetMotion(Motion::Stretch,3500,ticks);g.toyDispatching=false;
+            return;
+        }
+        if(g.motion==Motion::Stretch&&g.wakingFromSleep&&ticks<g.nextDecision)return;
+    }
+    g.toyAppliedRevision=g.toySession.revision;
     if (phase==cat::toy::Phase::Wait) {
         g.toyEngaged=false; g.approachingToy=false;
         g.nextToyAction=ticks+static_cast<ULONGLONG>(cat::toy::Duration(g.toy,phase));
@@ -5421,7 +5490,18 @@ void UpdateLifeEvent(ULONGLONG ticks, double elapsed) {
     g.lifeCrossing={};
 }
 
+// Two cats that end a stroll at the same spot sit one on top of the other, and
+// the one behind disappears. A strolling cat that would stop within a body's
+// width of the other keeps walking a little further instead.
+bool CrowdedStop(ULONGLONG ticks) {
+    if(g.motion!=Motion::Walk||ticks<g.nextDecision||g.crowdHolds>=10||g.toyEngaged||g.approachingToy||
+            g.approachingUser||g.manualMotionActive||!g.companionStore.enabled()||!g.companionModel.Bound())return false;
+    const auto own=g.physics.CurrentPose();const auto other=g.companionModel.View(ticks).physical;
+    return own.grounded&&other.grounded&&std::abs(own.lift-other.lift)<=8&&std::abs(own.x-other.x)<72;
+}
+
 void DispatchAutonomousMotion(ULONGLONG ticks) {
+    if(CrowdedStop(ticks)) {g.nextDecision=ticks+400;++g.crowdHolds;return;}
     if(g.runningTurn.Active() || g.randomZoomies.Active() || g.manualMotionActive || EnvironmentBusy() || g.lifeCrossing.Active() || g.waitingForStop || g.approachingToy ||
             g.approachingUser || g.toyEngaged || g.pendingCare>=0 || g.perch.transitioning ||
             g.physics.Hanging() || ticks<g.nextDecision || !g.physics.CurrentPose().grounded ||
@@ -5514,8 +5594,13 @@ bool AdvanceWallMotion(ULONGLONG ticks,double elapsed) {
     g.centerX=g.work.left+rendered.x*g.dpiScale;
     ConfigurePrimaryAuthoredStride();
     g.gait.Advance(Motion::Walk,(rendered.relativeTravelX-before.relativeTravelX)/growth,elapsed,rendered.grounded);
-    if(g.groundArtBridge.ConsumeLoopReady())g.gait.SetAuthoredPhase(cat::video_actions::WalkBoundaryPhase(
-        static_cast<unsigned>(g.preferences.character),g.groundArtBridge.LoopFromReversedExit()));
+    if(g.groundArtBridge.ConsumeLoopReady()) {
+        g.gait.SetAuthoredPhase(cat::video_actions::WalkBoundaryPhase(
+            static_cast<unsigned>(g.preferences.character),g.groundArtBridge.LoopFromReversedExit()));
+        // A cat already at a run when it finishes standing up accelerates
+        // out of that standing drawing.
+        if(g.gait.AuthoredMode()==cat::authored_locomotion::Mode::Run)g.gait.BeginAuthoredShift(true);
+    }
     return true;
 }
 
@@ -5613,7 +5698,8 @@ void AdvancePrimaryMotion(ULONGLONG ticks, double elapsed) {
             if (g.toySession.Advance(elapsed,sourceReady,arrived)) ApplyToyPhase(ticks);
         }
         targetSpeed=0;
-        if (g.toyEngaged && available && cat::toy::Travels(g.toySession.phase)) {
+        if (g.toyEngaged && available && cat::toy::Travels(g.toySession.phase) &&
+                g.toyAppliedRevision==g.toySession.revision) {
             const double speed=g.toySession.phase==cat::toy::Phase::Enter ? 22 :
                 g.toy==ToyKind::Ball || g.toy==ToyKind::FishingRod ? 58 : 38;
             if(g.toy==ToyKind::Ball) {
@@ -5711,8 +5797,13 @@ void AdvancePrimaryMotion(ULONGLONG ticks, double elapsed) {
         rendered.grounded,g.waitingForStop,WalkingVelocity(rendered));
     ConfigurePrimaryAuthoredStride();
     g.gait.Advance(gaitMotion, (rendered.relativeTravelX-previousRendered.relativeTravelX) / growth, elapsed, rendered.grounded);
-    if(g.groundArtBridge.ConsumeLoopReady())g.gait.SetAuthoredPhase(cat::video_actions::WalkBoundaryPhase(
-        static_cast<unsigned>(g.preferences.character),g.groundArtBridge.LoopFromReversedExit()));
+    if(g.groundArtBridge.ConsumeLoopReady()) {
+        g.gait.SetAuthoredPhase(cat::video_actions::WalkBoundaryPhase(
+            static_cast<unsigned>(g.preferences.character),g.groundArtBridge.LoopFromReversedExit()));
+        // A cat already at a run when it finishes standing up accelerates
+        // out of that standing drawing.
+        if(g.gait.AuthoredMode()==cat::authored_locomotion::Mode::Run)g.gait.BeginAuthoredShift(true);
+    }
     if (physical.landed) {
         g.landedAt = ticks;
         g.landingStrength = std::clamp(physical.landingSpeed / 230.0, .35, 1.0);
