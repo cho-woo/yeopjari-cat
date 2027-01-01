@@ -39,6 +39,8 @@ VIAddVersionKey "FileVersion" "${APP_VERSION}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "CompanyName" "가치탐험단"
 VIAddVersionKey "LegalCopyright" "가치탐험단"
+!define MUI_ICON "${__FILEDIR__}\..\..\assets\app-icon\app.ico"
+!define MUI_UNICON "${__FILEDIR__}\..\..\assets\app-icon\app.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TEXT "화면 한쪽에서 함께 지내는 작은 고양이를 설치합니다.$\r$\n$\r$\n이 사용자 계정에만 설치하며, 기존 고양이의 생일과 돌봄 기록은 그대로 사용합니다."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\YeopjariCat.exe"

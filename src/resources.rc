@@ -17,6 +17,7 @@
 131 RCDATA "../assets/cursor-rig/forelimbs-tuxedo.png"
 132 RCDATA "../assets/cursor-rig/forelimbs-odd-eye.png"
 1 RT_MANIFEST "app.manifest"
+1 ICON "../assets/app-icon/app.ico"
 
 1 VERSIONINFO
 FILEVERSION YEOPJARI_VERSION_MAJOR,YEOPJARI_VERSION_MINOR,YEOPJARI_VERSION_PATCH,0
